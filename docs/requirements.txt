@@ -1,6 +1,7 @@
 sphinx
 furo
 sphinx-autodoc-typehints
-msgspec
 recommonmark
 myst-parser
+sphinxcontrib-svg2pdfconverter
+

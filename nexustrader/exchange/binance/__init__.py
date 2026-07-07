@@ -4,10 +4,19 @@ from nexustrader.exchange.binance.connector import (
     BinancePublicConnector,
     BinancePrivateConnector,
 )
-from nexustrader.exchange.binance.rest_api_v2 import BinanceHttpClient
 from nexustrader.exchange.binance.rest_api import BinanceApiClient
 from nexustrader.exchange.binance.ems import BinanceExecutionManagementSystem
 from nexustrader.exchange.binance.oms import BinanceOrderManagementSystem
+from nexustrader.exchange.binance.factory import BinanceFactory
+
+# Auto-register factory on import
+try:
+    from nexustrader.exchange.registry import register_factory
+
+    register_factory(BinanceFactory())
+except ImportError:
+    # Registry not available yet during bootstrap
+    pass
 
 __all__ = [
     "BinanceAccountType",
@@ -18,4 +27,5 @@ __all__ = [
     "BinanceApiClient",
     "BinanceExecutionManagementSystem",
     "BinanceOrderManagementSystem",
+    "BinanceFactory",
 ]

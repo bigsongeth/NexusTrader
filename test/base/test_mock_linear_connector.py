@@ -4,7 +4,10 @@ from typing import Dict
 from nexustrader.schema import PositionSide
 from nexustrader.constants import OrderStatus, OrderSide, OrderType
 from nexustrader.exchange.binance.constants import BinanceAccountType
+from nexustrader.core.nautilius_core import LiveClock
 from nexustrader.base import MockLinearConnector
+
+_live_clock = LiveClock()
 
 
 @pytest.fixture
@@ -26,6 +29,7 @@ async def mock_linear_connector(
         account_type=BinanceAccountType.LINEAR_MOCK,
         exchange=exchange,
         msgbus=message_bus,
+        clock=_live_clock,
         cache=cache,
         task_manager=task_manager,
         overwrite_balance=overwrite_balance,
@@ -36,6 +40,7 @@ async def mock_linear_connector(
         leverage=leverage,
     )
     return mock_linear_connector
+
 
 @pytest.fixture
 async def mock_linear_connector_not_overwrite(
@@ -56,6 +61,7 @@ async def mock_linear_connector_not_overwrite(
         account_type=BinanceAccountType.LINEAR_MOCK,
         exchange=exchange,
         msgbus=message_bus,
+        clock=_live_clock,
         cache=cache,
         task_manager=task_manager,
         overwrite_balance=overwrite_balance,
@@ -66,6 +72,7 @@ async def mock_linear_connector_not_overwrite(
         leverage=leverage,
     )
     return mock_linear_connector
+
 
 async def test_create_order_failed_with_no_market(
     mock_linear_connector: MockLinearConnector,
@@ -133,9 +140,7 @@ async def test_position_update_buy_and_sell(mock_linear_connector: MockLinearCon
     )
     assert order.status == OrderStatus.PENDING
 
-    position = mock_linear_connector._cache.get_position(
-        "BTCUSDT-PERP.BINANCE"
-    ).unwrap()
+    position = mock_linear_connector._cache.get_position("BTCUSDT-PERP.BINANCE")
     assert position.amount == Decimal("1")
     assert position.side == PositionSide.LONG
     assert position.entry_price == 10000
@@ -151,9 +156,7 @@ async def test_position_update_buy_and_sell(mock_linear_connector: MockLinearCon
     )
     assert order.status == OrderStatus.PENDING
 
-    position = mock_linear_connector._cache.get_position(
-        "BTCUSDT-PERP.BINANCE"
-    ).value_or(None)
+    position = mock_linear_connector._cache.get_position("BTCUSDT-PERP.BINANCE")
     assert position is None
 
     assert mock_linear_connector.pnl == 10000 * (
@@ -173,9 +176,7 @@ async def test_position_update_sell_and_buy(mock_linear_connector: MockLinearCon
     )
     assert order.status == OrderStatus.PENDING
 
-    position = mock_linear_connector._cache.get_position(
-        "BTCUSDT-PERP.BINANCE"
-    ).unwrap()
+    position = mock_linear_connector._cache.get_position("BTCUSDT-PERP.BINANCE")
     assert position.amount == Decimal("1")
     assert position.signed_amount == -1
     assert position.side == PositionSide.SHORT
@@ -192,9 +193,7 @@ async def test_position_update_sell_and_buy(mock_linear_connector: MockLinearCon
     )
     assert order.status == OrderStatus.PENDING
 
-    position = mock_linear_connector._cache.get_position(
-        "BTCUSDT-PERP.BINANCE"
-    ).value_or(None)
+    position = mock_linear_connector._cache.get_position("BTCUSDT-PERP.BINANCE")
     assert position is None
 
     assert mock_linear_connector.pnl == 10000 * (
@@ -214,9 +213,7 @@ async def test_position_pnl_update(mock_linear_connector: MockLinearConnector):
     )
     assert order.status == OrderStatus.PENDING
 
-    position = mock_linear_connector._cache.get_position(
-        "BTCUSDT-PERP.BINANCE"
-    ).unwrap()
+    position = mock_linear_connector._cache.get_position("BTCUSDT-PERP.BINANCE")
     assert position.amount == Decimal("1")
     assert position.signed_amount == -1
     assert position.side == PositionSide.SHORT
@@ -234,9 +231,7 @@ async def test_position_pnl_update(mock_linear_connector: MockLinearConnector):
     )
     assert order.status == OrderStatus.PENDING
 
-    position = mock_linear_connector._cache.get_position(
-        "BTCUSDT-PERP.BINANCE"
-    ).unwrap()
+    position = mock_linear_connector._cache.get_position("BTCUSDT-PERP.BINANCE")
     assert position.amount == Decimal("0.5")
     assert position.side == PositionSide.SHORT
     assert position.entry_price == 10000
@@ -253,15 +248,10 @@ async def test_position_pnl_update(mock_linear_connector: MockLinearConnector):
     )
     assert order.status == OrderStatus.PENDING
 
-    position = mock_linear_connector._cache.get_position(
-        "BTCUSDT-PERP.BINANCE"
-    ).value_or(None)
+    position = mock_linear_connector._cache.get_position("BTCUSDT-PERP.BINANCE")
     assert position is None
     fee_3 = float(str(order.fee))
-    assert (
-        mock_linear_connector.pnl
-        == 10000 + 500 - fee_3 - fee_2 - fee_1
-    )
+    assert mock_linear_connector.pnl == 10000 + 500 - fee_3 - fee_2 - fee_1
 
 
 async def test_update_unrealized_pnl(mock_linear_connector: MockLinearConnector):
@@ -309,9 +299,7 @@ async def test_flips_direction(mock_linear_connector: MockLinearConnector):
     )
 
     assert order.status == OrderStatus.PENDING
-    position = mock_linear_connector._cache.get_position(
-        "BTCUSDT-PERP.BINANCE"
-    ).unwrap()
+    position = mock_linear_connector._cache.get_position("BTCUSDT-PERP.BINANCE")
     assert position.amount == Decimal("1")
     assert position.signed_amount == Decimal("-1")
     assert position.side == PositionSide.SHORT
@@ -327,9 +315,7 @@ async def test_flips_direction(mock_linear_connector: MockLinearConnector):
     )
 
     assert order.status == OrderStatus.PENDING
-    position = mock_linear_connector._cache.get_position(
-        "BTCUSDT-PERP.BINANCE"
-    ).unwrap()
+    position = mock_linear_connector._cache.get_position("BTCUSDT-PERP.BINANCE")
     assert position.amount == Decimal("0.5")
     assert position.signed_amount == Decimal("0.5")
     assert position.side == PositionSide.LONG
@@ -351,10 +337,12 @@ async def test_initialize(mock_linear_connector: MockLinearConnector):
     await mock_linear_connector._cache._init_storage()
     await mock_linear_connector._init_balance()
     await mock_linear_connector._init_position()
-    
+
     assert mock_linear_connector.pnl == 10000
-    
-    position = mock_linear_connector._cache.get_all_positions(mock_linear_connector._exchange_id)
+
+    position = mock_linear_connector._cache.get_all_positions(
+        mock_linear_connector._exchange_id
+    )
     assert len(position) == 0
 
     order = await mock_linear_connector.create_order(
@@ -364,33 +352,48 @@ async def test_initialize(mock_linear_connector: MockLinearConnector):
         amount=Decimal("1"),
     )
     assert order.status == OrderStatus.PENDING
-    
-async def test_initialize_from_db(mock_linear_connector_not_overwrite: MockLinearConnector):
+
+
+async def test_initialize_from_db(
+    mock_linear_connector_not_overwrite: MockLinearConnector,
+):
     await mock_linear_connector_not_overwrite._cache._init_storage()
     await mock_linear_connector_not_overwrite._init_balance()
     await mock_linear_connector_not_overwrite._init_position()
-    
+
     assert mock_linear_connector_not_overwrite.pnl == 9995
-    
-    position = mock_linear_connector_not_overwrite._cache.get_all_positions(mock_linear_connector_not_overwrite._exchange_id)
+
+    position = mock_linear_connector_not_overwrite._cache.get_all_positions(
+        mock_linear_connector_not_overwrite._exchange_id
+    )
     assert len(position) == 1
+
 
 async def test_initialize_overwrite_balance(mock_linear_connector: MockLinearConnector):
     await mock_linear_connector._cache._init_storage()
     await mock_linear_connector._init_balance()
     await mock_linear_connector._init_position()
-    
+
     assert mock_linear_connector.pnl == 10000
-    
-    position = mock_linear_connector._cache.get_all_positions(mock_linear_connector._exchange_id)
+
+    position = mock_linear_connector._cache.get_all_positions(
+        mock_linear_connector._exchange_id
+    )
     assert len(position) == 0
-    
-async def test_initialize_overwrite_check(mock_linear_connector_not_overwrite: MockLinearConnector):
+
+
+async def test_initialize_overwrite_check(
+    mock_linear_connector_not_overwrite: MockLinearConnector,
+):
     await mock_linear_connector_not_overwrite._cache._init_storage()
     await mock_linear_connector_not_overwrite._init_balance()
     await mock_linear_connector_not_overwrite._init_position()
-    
+
     assert mock_linear_connector_not_overwrite.pnl == 10000
-    
-    position = mock_linear_connector_not_overwrite._cache.get_all_positions(mock_linear_connector_not_overwrite._exchange_id)
-    assert len(position) == 0 # since we overwrite the balance, the position is not in db
+
+    position = mock_linear_connector_not_overwrite._cache.get_all_positions(
+        mock_linear_connector_not_overwrite._exchange_id
+    )
+    assert (
+        len(position) == 0
+    )  # since we overwrite the balance, the position is not in db

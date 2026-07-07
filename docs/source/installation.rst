@@ -5,17 +5,12 @@ Prerequisites
 -------------
 
 - Python 3.11+
-- Redis
-- Poetry (recommended)
-- build-essential
+- ``uv`` (recommended) or ``pip``
 
-Install Build Essentials
------------------------------
+.. note::
 
-.. code-block:: bash
-
-   sudo apt-get update 
-   sudo apt-get install build-essential
+   Since 0.3.7, ``nautilus-trader`` has been removed. A Rust toolchain or
+   ``build-essential`` is **no longer required** on any platform.
 
 Install from PyPI
 -----------------
@@ -24,14 +19,52 @@ Install from PyPI
 
    pip install nexustrader
 
-Install from source
--------------------
+Optional: ZeroMQ signal support
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+If you use custom signals via ``ZeroMQSignalConfig``, install the extra:
 
 .. code-block:: bash
 
-   git clone https://github.com/RiverTrading/NexusTrader
+   pip install nexustrader[signal]
+
+Optional: Bybit TradFi (MT5) support
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+To trade traditional financial markets (Forex, Gold, Indices, Stocks) via the
+Bybit TradFi brokerage (MetaTrader 5 backend):
+
+.. code-block:: bash
+
+   pip install "nexustrader[tradfi]"
+   # or
+   uv add "nexustrader[tradfi]"
+
+.. note::
+
+   The ``tradfi`` extra installs ``MetaTrader5`` only on Windows. Base
+   installs on Linux/macOS do not install ``MetaTrader5``. The MetaTrader5
+   terminal must be installed and logged in before starting NexusTrader.
+   See :doc:`/exchange/bybit_tradfi` for full setup instructions.
+
+Install from source
+-------------------
+
+Using ``uv`` (recommended):
+
+.. code-block:: bash
+
+   git clone https://github.com/Quantweb3-com/NexusTrader
    cd NexusTrader
-   poetry install 
+   uv sync
+
+Using ``pip``:
+
+.. code-block:: bash
+
+   git clone https://github.com/Quantweb3-com/NexusTrader
+   cd NexusTrader
+   pip install -e .
 
 
 Install Redis
@@ -42,15 +75,15 @@ In the newest version, redis is not required. You can specify the `storage_backe
 .. code-block:: python
 
    from nexustrader.config import Config
-   from nexustrader.constants import StorageBackend
+   from nexustrader.constants import StorageType
 
    config = Config(
-       storage_backend=StorageBackend.SQLITE,
+       storage_backend=StorageType.SQLITE,
    )
 
 .. note::
 
-   It is recommended to use `StorageBackend.SQLITE` for production environment, since `StorageBackend.REDIS` will be deprecated in the future version.
+   It is recommended to use `StorageType.SQLITE` for production environment, since `StorageType.REDIS` will be deprecated in the future version.
 
 First, create a ``.env`` file in the root directory of the project and add the following environment variables:
 
@@ -87,4 +120,4 @@ Run the following command to start the Redis container:
 
 .. note::
 
-   Currently, NexusTrader only tested on Linux and MacOS. Windows is not supported yet.
+   NexusTrader is tested on Linux, macOS, and Windows. On Windows, ``uvloop`` is automatically skipped and the standard ``asyncio`` event loop is used.

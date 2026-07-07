@@ -1,10 +1,10 @@
 import asyncio
 from decimal import Decimal
-from typing import Dict
-from nexustrader.constants import AccountType
+from typing import Dict, List
+from nexustrader.constants import AccountType, SubmitType
 from nexustrader.schema import OrderSubmit, InstrumentId
 from nexustrader.core.cache import AsyncCache
-from nexustrader.core.nautilius_core import MessageBus
+from nexustrader.core.nautilius_core import MessageBus, LiveClock
 from nexustrader.core.entity import TaskManager
 from nexustrader.core.registry import OrderRegistry
 from nexustrader.exchange.binance import BinanceAccountType
@@ -14,7 +14,7 @@ from nexustrader.base import ExecutionManagementSystem
 
 class BinanceExecutionManagementSystem(ExecutionManagementSystem):
     _market: Dict[str, BinanceMarket]
-    
+
     BINANCE_SPOT_PRIORITY = [
         BinanceAccountType.ISOLATED_MARGIN,
         BinanceAccountType.MARGIN,
@@ -27,6 +27,7 @@ class BinanceExecutionManagementSystem(ExecutionManagementSystem):
         market: Dict[str, BinanceMarket],
         cache: AsyncCache,
         msgbus: MessageBus,
+        clock: LiveClock,
         task_manager: TaskManager,
         registry: OrderRegistry,
         is_mock: bool = False,
@@ -35,6 +36,7 @@ class BinanceExecutionManagementSystem(ExecutionManagementSystem):
             market=market,
             cache=cache,
             msgbus=msgbus,
+            clock=clock,
             task_manager=task_manager,
             registry=registry,
             is_mock=is_mock,
@@ -46,7 +48,7 @@ class BinanceExecutionManagementSystem(ExecutionManagementSystem):
 
     def _set_account_type(self):
         account_types = self._private_connectors.keys()
-        
+
         if self._is_mock:
             self._binance_spot_account_type = BinanceAccountType.SPOT_MOCK
             self._binance_linear_account_type = BinanceAccountType.LINEAR_MOCK
@@ -91,19 +93,35 @@ class BinanceExecutionManagementSystem(ExecutionManagementSystem):
                 self._order_submit_queues[account_type] = asyncio.Queue()
 
     def _submit_order(
-        self, order: OrderSubmit, account_type: AccountType | None = None
+        self,
+        order: OrderSubmit | List[OrderSubmit],
+        submit_type: SubmitType,
+        account_type: AccountType | None = None,
     ):
-        if not account_type:
-            account_type = self._instrument_id_to_account_type(order.instrument_id)
-        self._order_submit_queues[account_type].put_nowait(order)
-    
-    def _get_min_order_amount(self, symbol: str, market: BinanceMarket) -> Decimal:
-        book = self._cache.bookl1(symbol)
-        cost_min = market.limits.cost.min * 1.1 # 10% more than the minimum cost
+        if isinstance(order, list):
+            if not account_type:
+                account_type = self._instrument_id_to_account_type(
+                    order[0].instrument_id
+                )
+
+            # Split batch orders into chunks of 5
+            for i in range(0, len(order), 5):
+                batch = order[i : i + 5]
+                self._order_submit_queues[account_type].put_nowait((batch, submit_type))
+        else:
+            if not account_type:
+                account_type = self._instrument_id_to_account_type(order.instrument_id)
+            self._order_submit_queues[account_type].put_nowait((order, submit_type))
+
+    def _get_min_order_amount(
+        self, symbol: str, market: BinanceMarket, px: float
+    ) -> Decimal:
+        # book = self._cache.bookl1(symbol)
+        cost_min = market.limits.cost.min
         amount_min = market.limits.amount.min
-        
-        min_order_amount = max(cost_min / book.mid, amount_min)
-        min_order_amount = self._amount_to_precision(symbol, min_order_amount, mode="ceil")
+
+        min_order_amount = max(cost_min * 1.01 / px, amount_min)
+        min_order_amount = self._amount_to_precision(
+            symbol, min_order_amount, mode="ceil"
+        )
         return min_order_amount
-        
-        

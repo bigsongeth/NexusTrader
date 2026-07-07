@@ -1,14 +1,15 @@
 import msgspec
 from typing import Dict, Any
-import orjson
-import hmac
 import base64
-import asyncio
-import aiohttp
-from urllib.parse import urljoin, urlencode
-from nexustrader.base import ApiClient
-from nexustrader.exchange.okx.constants import OkxRestUrl
-from nexustrader.exchange.okx.error import OkxHttpError, OkxRequestError
+from urllib.parse import urlencode
+
+# from curl_cffi import requests
+from curl_cffi.requests import exceptions as CurlCffiExceptions
+from nexustrader.base import ApiClient, RetryManager
+from nexustrader.exchange.okx.constants import (
+    OkxRateLimiter,
+)
+from nexustrader.exchange.okx.error import OkxHttpError, OkxRequestError, retry_check
 from nexustrader.exchange.okx.schema import (
     OkxPlaceOrderResponse,
     OkxCancelOrderResponse,
@@ -17,26 +18,59 @@ from nexustrader.exchange.okx.schema import (
     OkxBalanceResponse,
     OkxPositionResponse,
     OkxCandlesticksResponse,
+    OkxSavingsBalanceResponse,
+    OkxSavingsPurchaseRedemptResponse,
+    OkxSavingsLendingRateSummaryResponse,
+    OkxSavingsLendingRateHistoryResponse,
+    OkxAssetTransferResponse,
+    OkxAmendOrderResponse,
+    OkxFinanceStakingDefiRedeemResponse,
+    OkxFinanceStakingDefiPurchaseResponse,
+    OkxFinanceStakingDefiOffersResponse,
+    OkxAccountConfigResponse,
+    OkxIndexCandlesticksResponse,
+    OkxBatchOrderResponse,
+    OkxCancelBatchOrderResponse,
+    OkxTickersResponse,
+    OkxOrderResponse,
 )
-from nexustrader.core.nautilius_core import hmac_signature
+from nexustrader.core.nautilius_core import hmac_signature, LiveClock
 
 
 class OkxApiClient(ApiClient):
+    _limiter: OkxRateLimiter
+
     def __init__(
         self,
+        clock: LiveClock,
         api_key: str = None,
         secret: str = None,
         passphrase: str = None,
         testnet: bool = False,
         timeout: int = 10,
+        enable_rate_limit: bool = True,
+        max_retries: int = 0,
+        delay_initial_ms: int = 100,
+        delay_max_ms: int = 800,
+        backoff_factor: int = 2,
     ):
         super().__init__(
+            clock=clock,
             api_key=api_key,
             secret=secret,
             timeout=timeout,
+            rate_limiter=OkxRateLimiter(enable_rate_limit),
+            retry_manager=RetryManager(
+                max_retries=max_retries,
+                delay_initial_ms=delay_initial_ms,
+                delay_max_ms=delay_max_ms,
+                backoff_factor=backoff_factor,
+                exc_types=(OkxRequestError, CurlCffiExceptions.RequestException),
+                retry_check=retry_check,
+            ),
         )
 
-        self._base_url = OkxRestUrl.DEMO.value if testnet else OkxRestUrl.LIVE.value
+        self._base_url = "https://www.okx.com"
         self._passphrase = passphrase
         self._testnet = testnet
         self._place_order_decoder = msgspec.json.Decoder(OkxPlaceOrderResponse)
@@ -52,16 +86,79 @@ class OkxApiClient(ApiClient):
         self._candles_response_decoder = msgspec.json.Decoder(
             OkxCandlesticksResponse, strict=False
         )
+        self._index_candles_response_decoder = msgspec.json.Decoder(
+            OkxIndexCandlesticksResponse, strict=False
+        )
+        self._savings_balance_response_decoder = msgspec.json.Decoder(
+            OkxSavingsBalanceResponse, strict=False
+        )
+
+        self._savings_purchase_redempt_response_decoder = msgspec.json.Decoder(
+            OkxSavingsPurchaseRedemptResponse, strict=False
+        )
+
+        self._savings_lending_rate_summary_response_decoder = msgspec.json.Decoder(
+            OkxSavingsLendingRateSummaryResponse, strict=False
+        )
+
+        self._savings_lending_rate_history_response_decoder = msgspec.json.Decoder(
+            OkxSavingsLendingRateHistoryResponse, strict=False
+        )
+
+        self._asset_transfer_response_decoder = msgspec.json.Decoder(
+            OkxAssetTransferResponse, strict=False
+        )
+
+        self._amend_order_response_decoder = msgspec.json.Decoder(
+            OkxAmendOrderResponse, strict=False
+        )
+
+        self._finance_staking_defi_redeem_response_decoder = msgspec.json.Decoder(
+            OkxFinanceStakingDefiRedeemResponse, strict=False
+        )
+
+        self._finance_staking_defi_purchase_response_decoder = msgspec.json.Decoder(
+            OkxFinanceStakingDefiPurchaseResponse, strict=False
+        )
+
+        self._finance_staking_defi_offers_response_decoder = msgspec.json.Decoder(
+            OkxFinanceStakingDefiOffersResponse, strict=False
+        )
+
+        self._account_config_response_decoder = msgspec.json.Decoder(
+            OkxAccountConfigResponse, strict=False
+        )
+
+        self._batch_order_response_decoder = msgspec.json.Decoder(OkxBatchOrderResponse)
+
+        self._cancel_batch_order_response_decoder = msgspec.json.Decoder(
+            OkxCancelBatchOrderResponse
+        )
+
+        self._tickers_response_decoder = msgspec.json.Decoder(OkxTickersResponse)
+
+        self._order_response_decoder = msgspec.json.Decoder(
+            OkxOrderResponse, strict=False
+        )
+
         self._headers = {
             "Content-Type": "application/json",
             "User-Agent": "TradingBot/1.0",
         }
 
+        if self._testnet:
+            self._headers["x-simulated-trading"] = "1"
+
     async def get_api_v5_account_balance(
         self, ccy: str | None = None
     ) -> OkxBalanceResponse:
+        """
+        https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-balance
+        """
         endpoint = "/api/v5/account/balance"
         payload = {"ccy": ccy} if ccy else {}
+        cost = self._get_rate_limit_cost(1)
+        await self._limiter(endpoint).limit(key=endpoint, cost=cost)
         raw = await self._fetch("GET", endpoint, payload=payload, signed=True)
         return self._balance_response_decoder.decode(raw)
 
@@ -71,6 +168,9 @@ class OkxApiClient(ApiClient):
         inst_id: str | None = None,
         pos_id: str | None = None,
     ) -> OkxPositionResponse:
+        """
+        https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-positions
+        """
         endpoint = "/api/v5/account/positions"
         payload = {
             k: v
@@ -81,6 +181,8 @@ class OkxApiClient(ApiClient):
             }.items()
             if v is not None
         }
+        cost = self._get_rate_limit_cost(1)
+        await self._limiter(endpoint).limit(key=endpoint, cost=cost)
         raw = await self._fetch("GET", endpoint, payload=payload, signed=True)
         return self._position_response_decoder.decode(raw)
 
@@ -108,75 +210,101 @@ class OkxApiClient(ApiClient):
             "sz": sz,
             **kwargs,
         }
+        cost = self._get_rate_limit_cost(1)
+        await self._limiter(endpoint).limit(key=endpoint, cost=cost)
         raw = await self._fetch("POST", endpoint, payload=payload, signed=True)
         return self._place_order_decoder.decode(raw)
 
     async def post_api_v5_trade_cancel_order(
-        self, inst_id: str, ord_id: str | None = None, cl_ord_id: str | None = None
+        self, instId: str, clOrdId: str
     ) -> OkxCancelOrderResponse:
         """
         Cancel an existing order
         https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-cancel-order
         """
         endpoint = "/api/v5/trade/cancel-order"
-        payload = {"instId": inst_id}
-        if ord_id:
-            payload["ordId"] = ord_id
-        if cl_ord_id:
-            payload["clOrdId"] = cl_ord_id
+        payload = {"instId": instId, "clOrdId": clOrdId}
 
+        cost = self._get_rate_limit_cost(1)
+        await self._limiter(endpoint).limit(key=endpoint, cost=cost)
         raw = await self._fetch("POST", endpoint, payload=payload, signed=True)
         return self._cancel_order_decoder.decode(raw)
 
-    def _generate_signature(self, message: str) -> str:
-        mac = hmac.new(
-            bytes(self._secret, encoding="utf8"),
-            bytes(message, encoding="utf-8"),
-            digestmod="sha256",
-        )
-        return base64.b64encode(mac.digest()).decode()
+    async def post_api_v5_trade_cancel_batch_order(
+        self, payload: list[dict]
+    ) -> OkxCancelBatchOrderResponse:
+        """
+        Cancel multiple orders in batch
+        https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-cancel-batch-orders
 
-    def _generate_signature_v2(self, message: str) -> str:
-        hex_digest = hmac_signature(self._secret, message)
-        digest = bytes.fromhex(hex_digest)
-        return base64.b64encode(digest).decode()
+        Args:
+            payload: List of dictionaries, each containing:
+                - instId (str): Instrument ID, e.g. BTC-USDT
+                - ordId (str, optional): Order ID
+                - clOrdId (str, optional): Client Order ID
+                Note: Either ordId or clOrdId is required for each order
 
-    async def _get_signature(
-        self, ts: str, method: str, request_path: str, payload: Dict[str, Any] = None
-    ) -> str:
-        body = ""
-        if payload:
-            body = orjson.dumps(payload).decode()
+        Returns:
+            OkxCancelBatchOrderResponse: Response containing cancellation results
+        """
+        endpoint = "/api/v5/trade/cancel-batch-orders"
+        cost = len(payload)
+        await self._limiter(endpoint).limit(key=endpoint, cost=cost)
+        raw = await self._fetch("POST", endpoint, payload=payload, signed=True)
+        return self._cancel_batch_order_response_decoder.decode(raw)
 
-        sign_str = f"{ts}{method}{request_path}{body}"
-        signature = self._generate_signature_v2(sign_str)
-        return signature
-
-    def _get_timestamp(self) -> str:
-        return (
-            self._clock.utc_now()
-            .isoformat(timespec="milliseconds")
-            .replace("+00:00", "Z")
-        )
-
-    async def _get_headers(
-        self, ts: str, method: str, request_path: str, payload: Dict[str, Any] = None
-    ) -> Dict[str, Any]:
-        headers = self._headers
-        signature = await self._get_signature(ts, method, request_path, payload)
-        headers.update(
-            {
-                "OK-ACCESS-KEY": self._api_key,
-                "OK-ACCESS-SIGN": signature,
-                "OK-ACCESS-TIMESTAMP": ts,
-                "OK-ACCESS-PASSPHRASE": self._passphrase,
-            }
-        )
-        if self._testnet:
-            headers["x-simulated-trading"] = "1"
-        return headers
+    async def get_api_v5_market_history_index_candles(
+        self,
+        instId: str,
+        bar: str | None = None,
+        after: str | None = None,
+        before: str | None = None,
+        limit: int | None = None,
+    ) -> OkxIndexCandlesticksResponse:
+        """
+        GET /api/v5/market/history-index-candles
+        """
+        endpoint = "/api/v5/market/history-index-candles"
+        payload = {
+            "instId": instId,
+            "bar": bar.replace("candle", ""),
+            "after": after,
+            "before": before,
+            "limit": str(limit),
+        }
+        payload = {k: v for k, v in payload.items() if v is not None}
+        cost = self._get_rate_limit_cost(1)
+        await self._limiter(endpoint).limit(key=endpoint, cost=cost)
+        raw = await self._fetch("GET", endpoint, payload=payload, signed=False)
+        return self._index_candles_response_decoder.decode(raw)
 
     async def get_api_v5_market_candles(
+        self,
+        instId: str,
+        bar: str | None = None,
+        after: str | None = None,
+        before: str | None = None,
+        limit: int | None = None,
+    ) -> OkxCandlesticksResponse:
+        # the default bar is 1m
+        endpoint = "/api/v5/market/candles"
+        payload = {
+            k: v
+            for k, v in {
+                "instId": instId,
+                "bar": bar.replace("candle", "") if bar else None,
+                "after": after,
+                "before": before,
+                "limit": str(limit),
+            }.items()
+            if v is not None
+        }
+        cost = self._get_rate_limit_cost(1)
+        await self._limiter(endpoint).limit(key=endpoint, cost=cost)
+        raw = await self._fetch("GET", endpoint, payload=payload, signed=False)
+        return self._candles_response_decoder.decode(raw)
+
+    async def get_api_v5_market_history_candles(
         self,
         instId: str,
         bar: str | None = None,
@@ -185,7 +313,7 @@ class OkxApiClient(ApiClient):
         limit: str | None = None,
     ) -> OkxCandlesticksResponse:
         # the default bar is 1m
-        endpoint = "/api/v5/market/candles"
+        endpoint = "/api/v5/market/history-candles"
         payload = {
             k: v
             for k, v in {
@@ -197,8 +325,255 @@ class OkxApiClient(ApiClient):
             }.items()
             if v is not None
         }
+        cost = self._get_rate_limit_cost(1)
+        await self._limiter(endpoint).limit(key=endpoint, cost=cost)
         raw = await self._fetch("GET", endpoint, payload=payload, signed=False)
         return self._candles_response_decoder.decode(raw)
+
+    async def get_api_v5_finance_savings_balance(
+        self,
+        ccy: str | None = None,
+    ) -> OkxSavingsBalanceResponse:
+        """
+        GET /api/v5/finance/savings/balance
+        """
+        endpoint = "/api/v5/finance/savings/balance"
+        payload = {"ccy": ccy} if ccy else None
+        raw = await self._fetch("GET", endpoint, payload=payload, signed=True)
+        return self._savings_balance_response_decoder.decode(raw)
+
+    async def post_api_v5_finance_savings_purchase_redempt(
+        self,
+        ccy: str,
+        amt: str,
+        side: str,
+        rate: str | None = None,
+    ) -> OkxSavingsPurchaseRedemptResponse:
+        """
+        POST /api/v5/finance/savings/purchase-redempt
+        """
+        endpoint = "/api/v5/finance/savings/purchase-redempt"
+        payload = {
+            "ccy": ccy,
+            "amt": amt,
+            "side": side,
+        }
+        if rate:
+            payload["rate"] = rate
+
+        raw = await self._fetch("POST", endpoint, payload=payload, signed=True)
+        return self._savings_purchase_redempt_response_decoder.decode(raw)
+
+    async def get_api_v5_finance_savings_lending_rate_summary(
+        self,
+        ccy: str | None = None,
+    ) -> OkxSavingsLendingRateSummaryResponse:
+        """
+        /api/v5/finance/savings/lending-rate-summary
+        """
+        endpoint = "/api/v5/finance/savings/lending-rate-summary"
+        payload = {"ccy": ccy} if ccy else None
+        raw = await self._fetch("GET", endpoint, payload=payload, signed=False)
+        return self._savings_lending_rate_summary_response_decoder.decode(raw)
+
+    async def get_api_v5_finance_savings_lending_rate_history(
+        self,
+        ccy: str | None = None,
+        after: str | None = None,
+        before: str | None = None,
+        limit: str | None = None,
+    ) -> OkxSavingsLendingRateHistoryResponse:
+        """
+        GET /api/v5/finance/savings/lending-rate-history
+        """
+        endpoint = "/api/v5/finance/savings/lending-rate-history"
+        payload = {
+            "ccy": ccy,
+            "after": after,
+            "before": before,
+            "limit": limit,
+        }
+        payload = {k: v for k, v in payload.items() if v is not None}
+        raw = await self._fetch("GET", endpoint, payload=payload, signed=False)
+        return self._savings_lending_rate_history_response_decoder.decode(raw)
+
+    async def post_api_v5_asset_transfer(
+        self,
+        ccy: str,
+        amt: str,
+        from_acct: str,  # from
+        to_acct: str,  # to
+        type: str = "0",
+        subAcct: str = None,
+        loanTrans: bool = False,
+        omitPosRisk: bool = False,
+        clientId: str = None,
+    ) -> OkxAssetTransferResponse:
+        """
+        POST /api/v5/asset/transfer
+        """
+        endpoint = "/api/v5/asset/transfer"
+        payload = {
+            "ccy": ccy,
+            "amt": amt,
+            "from": from_acct,
+            "to": to_acct,
+            "type": type,
+            "subAcct": subAcct,
+            "loanTrans": loanTrans,
+            "omitPosRisk": omitPosRisk,
+            "clientId": clientId,
+        }
+        payload = {k: v for k, v in payload.items() if v is not None}
+        raw = await self._fetch("POST", endpoint, payload=payload, signed=True)
+        return self._asset_transfer_response_decoder.decode(raw)
+
+    async def post_api_v5_trade_amend_order(
+        self,
+        instId: str,
+        cxlOnFail: bool = False,
+        ordId: str = None,
+        clOrdId: str = None,
+        reqId: str = None,
+        newSz: str = None,
+        newPx: str = None,
+        newPxUsd: str = None,
+        newPxVol: str = None,
+        attachAlgoOrds: list[dict] = None,
+    ):
+        """
+        https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-amend-order
+        POST /api/v5/trade/amend-order
+        """
+        endpoint = "/api/v5/trade/amend-order"
+        payload = {
+            "instId": instId,
+            "cxlOnFail": cxlOnFail,
+            "ordId": ordId,
+            "clOrdId": clOrdId,
+            "reqId": reqId,
+            "newSz": newSz,
+            "newPx": newPx,
+            "newPxUsd": newPxUsd,
+            "newPxVol": newPxVol,
+            "attachAlgoOrds": attachAlgoOrds,
+        }
+        payload = {k: v for k, v in payload.items() if v is not None}
+        cost = self._get_rate_limit_cost(1)
+        await self._limiter(endpoint).limit(key=endpoint, cost=cost)
+        raw = await self._fetch("POST", endpoint, payload=payload, signed=True)
+        return self._amend_order_response_decoder.decode(raw)
+
+    async def post_api_v5_finance_staking_defi_redeem(
+        self, ordId: str, protocolType: str, allowEarlyRedeem: bool = False
+    ):
+        """
+        POST /api/v5/finance/staking-defi/redeem
+        """
+        endpoint = "/api/v5/finance/staking-defi/redeem"
+        payload = {
+            "ordId": ordId,
+            "protocolType": protocolType,
+            "allowEarlyRedeem": allowEarlyRedeem,
+        }
+        payload = {k: v for k, v in payload.items() if v is not None}
+        raw = await self._fetch("POST", endpoint, payload=payload, signed=True)
+        return self._finance_staking_defi_redeem_response_decoder.decode(raw)
+
+    async def post_api_v5_trade_batch_orders(
+        self, payload: list[dict]
+    ) -> OkxBatchOrderResponse:
+        """
+        POST /api/v5/trade/batch-orders
+        """
+        endpoint = "/api/v5/trade/batch-orders"
+        cost = len(payload)
+        await self._limiter(endpoint).limit(key=endpoint, cost=cost)
+        raw = await self._fetch("POST", endpoint, payload=payload, signed=True)
+        return self._batch_order_response_decoder.decode(raw)
+
+    async def post_api_v5_finance_staking_defi_purchase(
+        self, productId: str, investData: list[dict], term: str = None, tag: str = None
+    ):
+        """
+        productId	String	Yes	Product ID
+        investData	Array of objects	Yes	Investment data
+        > ccy	String	Yes	Investment currency, e.g. BTC
+        > amt	String	Yes	Investment amount
+        term	String	Conditional	Investment term
+        Investment term must be specified for fixed-term product
+        tag	String	No	Order tag
+        A combination of case-sensitive alphanumerics, all numbers, or all letters of up to 16 characters.
+        """
+
+        endpoint = "/api/v5/finance/staking-defi/purchase"
+        payload = {
+            "productId": productId,
+            "investData": investData,
+            "term": term,
+            "tag": tag,
+        }
+        payload = {k: v for k, v in payload.items() if v is not None}
+        raw = await self._fetch("POST", endpoint, payload=payload, signed=True)
+        return self._finance_staking_defi_purchase_response_decoder.decode(raw)
+
+    async def get_api_v5_finance_staking_defi_offers(
+        self, productId: str = None, protocolType: str = None, ccy: str = None
+    ):
+        endpoint = "/api/v5/finance/staking-defi/offers"
+        payload = {
+            "productId": productId,
+            "protocolType": protocolType,
+            "ccy": ccy,
+        }
+        payload = {k: v for k, v in payload.items() if v is not None}
+        raw = await self._fetch("GET", endpoint, payload=payload, signed=True)
+        return self._finance_staking_defi_offers_response_decoder.decode(raw)
+
+    async def get_api_v5_account_config(self):
+        """
+        GET /api/v5/account/config
+        """
+        endpoint = "/api/v5/account/config"
+        cost = self._get_rate_limit_cost(1)
+        await self._limiter(endpoint).limit(key=endpoint, cost=cost)
+        raw = await self._fetch("GET", endpoint, signed=True)
+        return self._account_config_response_decoder.decode(raw)
+
+    def _generate_signature(self, message: str) -> str:
+        hex_digest = hmac_signature(self._secret, message)
+        digest = bytes.fromhex(hex_digest)
+        return base64.b64encode(digest).decode()
+
+    def _get_signature(
+        self, ts: str, method: str, request_path: str, payload: bytes
+    ) -> str:
+        body = payload.decode() if payload else ""
+        sign_str = f"{ts}{method}{request_path}{body}"
+        signature = self._generate_signature(sign_str)
+        return signature
+
+    def _get_timestamp(self) -> str:
+        return (
+            self._clock.utc_now()
+            .isoformat(timespec="milliseconds")
+            .replace("+00:00", "Z")
+        )
+
+    def _get_headers(
+        self, ts: str, method: str, request_path: str, payload: bytes
+    ) -> Dict[str, Any]:
+        headers = self._headers
+        signature = self._get_signature(ts, method, request_path, payload)
+        headers.update(
+            {
+                "OK-ACCESS-KEY": self._api_key,
+                "OK-ACCESS-SIGN": signature,
+                "OK-ACCESS-TIMESTAMP": ts,
+                "OK-ACCESS-PASSPHRASE": self._passphrase,
+            }
+        )
+        return headers
 
     async def _fetch(
         self,
@@ -207,40 +582,62 @@ class OkxApiClient(ApiClient):
         payload: Dict[str, Any] = None,
         signed: bool = False,
     ) -> bytes:
-        self._init_session()
-        url = urljoin(self._base_url, endpoint)
+        """
+        Fetch data from the OKX API asynchronously.
+        """
+        return await self._retry_manager.run(
+            name=f"{method} {endpoint}",
+            func=self._fetch_async,
+            method=method,
+            endpoint=endpoint,
+            payload=payload,
+            signed=signed,
+        )
+
+    async def _fetch_async(
+        self,
+        method: str,
+        endpoint: str,
+        payload: Dict[str, Any] = None,
+        signed: bool = False,
+    ) -> bytes:
+        self._init_session(self._base_url)
+
         request_path = endpoint
         headers = self._headers
         timestamp = self._get_timestamp()
 
         payload = payload or {}
 
-        payload_json = urlencode(payload) if method == "GET" else orjson.dumps(payload)
+        payload_json = (
+            urlencode(payload) if method == "GET" else msgspec.json.encode(payload)
+        )
 
         if method == "GET":
-            url += f"?{payload_json}"
+            if payload_json:
+                request_path += f"?{payload_json}"
             payload_json = None
 
         if signed and self._api_key:
-            headers = await self._get_headers(timestamp, method, request_path, payload)
+            headers = self._get_headers(timestamp, method, request_path, payload_json)
 
         try:
             self._log.debug(
-                f"Request {method} Url: {url} Headers: {headers} Payload: {payload_json}"
+                f"{method} {request_path} Headers: {headers} payload: {payload_json}"
             )
 
             response = await self._session.request(
                 method=method,
-                url=url,
+                url=request_path,
                 headers=headers,
                 data=payload_json,
             )
-            raw = await response.read()
+            raw = response.content
 
-            if response.status >= 400:
+            if response.status_code >= 400:
                 raise OkxHttpError(
-                    status_code=response.status,
-                    message=orjson.loads(raw),
+                    status_code=response.status_code,
+                    message=msgspec.json.decode(raw),
                     headers=response.headers,
                 )
             okx_response = self._general_response_decoder.decode(raw)
@@ -250,21 +647,138 @@ class OkxApiClient(ApiClient):
                 okx_error_response = self._error_response_decoder.decode(raw)
                 for data in okx_error_response.data:
                     raise OkxRequestError(
-                        error_code=data.sCode,
-                        status_code=response.status,
+                        error_code=int(data.sCode),
+                        status_code=response.status_code,
                         message=data.sMsg,
                     )
                 raise OkxRequestError(
-                    error_code=okx_error_response.code,
-                    status_code=response.status,
+                    error_code=int(okx_error_response.code),
+                    status_code=response.status_code,
                     message=okx_error_response.msg,
                 )
-        except aiohttp.ClientError as e:
-            self._log.error(f"Client Error {method} Url: {url} {e}")
+        except CurlCffiExceptions.Timeout as e:
+            self._log.error(f"Timeout {method} {request_path} {e}")
             raise
-        except asyncio.TimeoutError:
-            self._log.error(f"Timeout {method} Url: {url}")
+        except CurlCffiExceptions.ConnectionError as e:
+            self._log.error(f"Connection Error {method} {request_path} {e}")
+            raise
+        except CurlCffiExceptions.HTTPError as e:
+            self._log.error(f"HTTP Error {method} {request_path} {e}")
+            raise
+        except CurlCffiExceptions.RequestException as e:
+            self._log.error(f"Request Error {method} {request_path} {e}")
             raise
         except Exception as e:
-            self._log.error(f"Error {method} Url: {url} {e}")
+            self._log.error(f"Error {method} {request_path} {e}")
             raise
+
+    async def get_api_v5_market_tickers(
+        self,
+        inst_type: str,
+        uly: str | None = None,
+        inst_family: str | None = None,
+    ) -> OkxTickersResponse:
+        """
+        GET /api/v5/market/tickers
+
+        Retrieve the latest price snapshot, best bid/ask price, and trading volume
+        in the last 24 hours for multiple instruments.
+
+        Rate Limit: 20 requests per 2 seconds
+
+        Args:
+            inst_type: Instrument type (SPOT, SWAP, FUTURES, OPTION)
+            uly: Underlying (optional), e.g. BTC-USD. Applicable to FUTURES/SWAP/OPTION
+            inst_family: Instrument family (optional). Applicable to FUTURES/SWAP/OPTION
+
+        Returns:
+            OkxTickersResponse: Response containing ticker data for multiple instruments
+        """
+        endpoint = "/api/v5/market/tickers"
+        payload = {
+            "instType": inst_type,
+            "uly": uly,
+            "instFamily": inst_family,
+        }
+        payload = {k: v for k, v in payload.items() if v is not None}
+
+        cost = self._get_rate_limit_cost(1)
+        await self._limiter(endpoint).limit(key=endpoint, cost=cost)
+        raw = await self._fetch("GET", endpoint, payload=payload, signed=False)
+        return self._tickers_response_decoder.decode(raw)
+
+    async def get_api_v5_market_ticker(self, inst_id: str) -> OkxTickersResponse:
+        """
+        GET /api/v5/market/ticker
+
+        Retrieve the latest price snapshot, best bid/ask price, and trading volume
+        in the last 24 hours for a single instrument.
+
+        Rate Limit: 20 requests per 2 seconds
+
+        Args:
+            inst_id: Instrument ID (e.g., BTC-USD-SWAP)
+
+        Returns:
+            OkxTickersResponse: Response containing ticker data for the single instrument
+        """
+        endpoint = "/api/v5/market/ticker"
+        payload = {"instId": inst_id}
+
+        cost = self._get_rate_limit_cost(1)
+        await self._limiter(endpoint).limit(key=endpoint, cost=cost)
+        raw = await self._fetch("GET", endpoint, payload=payload, signed=False)
+        return self._tickers_response_decoder.decode(raw)
+
+    async def get_api_v5_trade_order(
+        self,
+        inst_id: str,
+        ord_id: str | None = None,
+        cl_ord_id: str | None = None,
+    ) -> OkxOrderResponse:
+        """
+        GET /api/v5/trade/order
+
+        Retrieve order details. Either ordId or clOrdId is required.
+        If both are passed, ordId will be used.
+
+        Rate Limit: 60 requests per 2 seconds
+
+        Args:
+            inst_id: Instrument ID (e.g., BTC-USDT). Only applicable to live instruments
+            ord_id: Order ID. Either ordId or clOrdId is required
+            cl_ord_id: Client Order ID as assigned by the client. Either ordId or clOrdId is required
+
+        Returns:
+            OkxOrderResponse: Response containing order details
+
+        Raises:
+            ValueError: If neither ord_id nor cl_ord_id is provided
+        """
+        if not ord_id and not cl_ord_id:
+            raise ValueError("Either ord_id or cl_ord_id must be provided")
+
+        endpoint = "/api/v5/trade/order"
+        payload = {"instId": inst_id}
+
+        if ord_id:
+            payload["ordId"] = ord_id
+        if cl_ord_id:
+            payload["clOrdId"] = cl_ord_id
+
+        cost = self._get_rate_limit_cost(1)
+        await self._limiter(endpoint).limit(key=endpoint, cost=cost)
+        raw = await self._fetch("GET", endpoint, payload=payload, signed=True)
+        return self._order_response_decoder.decode(raw)
+
+    async def get_api_v5_trade_orders_pending(
+        self, inst_id: str | None = None, inst_type: str | None = None
+    ) -> OkxOrderResponse:
+        endpoint = "/api/v5/trade/orders-pending"
+        payload = {
+            k: v for k, v in {"instId": inst_id, "instType": inst_type}.items() if v
+        }
+        cost = self._get_rate_limit_cost(1)
+        await self._limiter(endpoint).limit(key=endpoint, cost=cost)
+        raw = await self._fetch("GET", endpoint, payload=payload, signed=True)
+        return self._order_response_decoder.decode(raw)

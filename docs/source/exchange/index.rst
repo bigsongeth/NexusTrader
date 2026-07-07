@@ -1,11 +1,14 @@
-TradingBot Supported Exchanges
-===============================
+Supported Exchanges
+===================
 
-Currently, TradingBot supports the following exchanges:
+NexusTrader supports the following exchanges:
 
 - Binance
 - OKX
 - Bybit
+- Bitget
+- Hyperliquid
+- Bybit TradFi (MT5) — traditional financial markets (Forex, Gold, Indices, Stocks)
 
 Reference
 ---------
@@ -16,6 +19,9 @@ Reference
    okx
    bybit
    binance
+   bitget
+   hyperliquid
+   bybit_tradfi
 
 
 

@@ -1,4 +1,7 @@
 from enum import Enum, unique
+from throttled.asyncio import Throttled, rate_limiter, RateLimiterType
+from throttled import Throttled as ThrottledSync
+from throttled import rate_limiter as rate_limiter_sync
 from nexustrader.constants import (
     AccountType,
     OrderStatus,
@@ -7,8 +10,77 @@ from nexustrader.constants import (
     TimeInForce,
     OrderType,
     KlineInterval,
+    RateLimiter,
+    RateLimiterSync,
+    TriggerType,
 )
 from nexustrader.error import KlineSupportedError
+
+
+class OkxWsApiOp(Enum):
+    PLACE_ORDER = "order"
+    BATCH_ORDERS = "batch-orders"
+    CANCEL_ORDER = "cancel-order"
+
+    @property
+    def is_place_order(self):
+        return self == self.PLACE_ORDER
+
+    @property
+    def is_batch_orders(self):
+        return self == self.BATCH_ORDERS
+
+    @property
+    def is_cancel_order(self):
+        return self == self.CANCEL_ORDER
+
+
+class OkxTriggerType(Enum):
+    NONE = ""
+    LAST_PRICE = "last"
+    INDEX_PRICE = "index"
+    MARK_PRICE = "mark"
+
+
+class OkxAcctLv(Enum):
+    SPOT = "1"
+    FUTURES = "2"
+    MULTI_CURRENCY_MARGIN = "3"
+    PORTFOLIO_MARGIN = "4"
+
+    @property
+    def is_spot(self):
+        return self == self.SPOT
+
+    @property
+    def is_futures(self):
+        return self == self.FUTURES
+
+    @property
+    def is_multi_currency_margin(self):
+        return self == self.MULTI_CURRENCY_MARGIN
+
+    @property
+    def is_portfolio_margin(self):
+        return self == self.PORTFOLIO_MARGIN
+
+
+class OkxPositionMode(Enum):
+    ONE_WAY_MODE = "net_mode"
+    LONG_SHORT_MODE = "long_short_mode"
+
+    @property
+    def is_one_way_mode(self):
+        return self == self.ONE_WAY_MODE
+
+    @property
+    def is_long_short_mode(self):
+        return self == self.LONG_SHORT_MODE
+
+
+class OkxSavingsPurchaseRedemptSide(Enum):
+    PURCHASE = "purchase"
+    REDEMPT = "redempt"
 
 
 class OkxKlineInterval(Enum):
@@ -26,7 +98,8 @@ class OkxKlineInterval(Enum):
     DAY_3 = "candle3Dutc"
     WEEK_1 = "candle1Wutc"
     MONTH_1 = "candle1Mutc"
-    
+
+
 class OkxInstrumentType(Enum):
     SPOT = "SPOT"
     MARGIN = "MARGIN"
@@ -35,19 +108,21 @@ class OkxInstrumentType(Enum):
     OPTION = "OPTION"
     ANY = "ANY"
 
+
 class OkxInstrumentFamily(Enum):
     FUTURES = "FUTURES"
     SWAP = "SWAP"
     OPTION = "OPTION"
 
+
 class OkxAccountType(AccountType):
-    LIVE = 0
-    AWS = 1
-    DEMO = 2
-    LINEAR_MOCK = 3
-    INVERSE_MOCK = 4
-    SPOT_MOCK = 5
-    
+    LIVE = "live"
+    # AWS = "aws" # deprecated
+    DEMO = "demo"
+    LINEAR_MOCK = "linear_mock"
+    INVERSE_MOCK = "inverse_mock"
+    SPOT_MOCK = "spot_mock"
+
     @property
     def exchange_id(self):
         return "okx"
@@ -55,42 +130,35 @@ class OkxAccountType(AccountType):
     @property
     def is_testnet(self):
         return self == OkxAccountType.DEMO
-    
+
     @property
     def stream_url(self):
         return STREAM_URLS[self]
-    
+
     @property
     def is_mock(self):
         return self in (self.LINEAR_MOCK, self.INVERSE_MOCK, self.SPOT_MOCK)
-    
+
     @property
     def is_linear_mock(self):
         return self == self.LINEAR_MOCK
-    
+
     @property
     def is_inverse_mock(self):
         return self == self.INVERSE_MOCK
-    
+
     @property
     def is_spot_mock(self):
         return self == self.SPOT_MOCK
-    
-class OkxRestUrl(Enum):
-    LIVE = "https://www.okx.com"
-    AWS = "https://aws.okx.com"
-    DEMO = "https://www.okx.com"
 
 
 STREAM_URLS = {
     OkxAccountType.LIVE: "wss://ws.okx.com:8443/ws",
-    OkxAccountType.AWS: "wss://wsaws.okx.com:8443/ws",
     OkxAccountType.DEMO: "wss://wspap.okx.com:8443/ws",
 }
 
 REST_URLS = {
     OkxAccountType.LIVE: "https://www.okx.com",
-    OkxAccountType.AWS: "https://aws.okx.com",
     OkxAccountType.DEMO: "https://www.okx.com",
 }
 
@@ -101,6 +169,22 @@ class OkxTdMode(Enum):
     CROSS = "cross"  # 全仓
     ISOLATED = "isolated"  # 逐仓
     SPOT_ISOLATED = "spot_isolated"  # 现货逐仓
+
+    @property
+    def is_cash(self):
+        return self == self.CASH
+
+    @property
+    def is_cross(self):
+        return self == self.CROSS
+
+    @property
+    def is_isolated(self):
+        return self == self.ISOLATED
+
+    @property
+    def is_spot_isolated(self):
+        return self == self.SPOT_ISOLATED
 
 
 @unique
@@ -119,10 +203,19 @@ class OkxPositionSide(Enum):
             return PositionSide.SHORT
         raise RuntimeError(f"Invalid position side: {self}")
 
+
 @unique
 class OkxOrderSide(Enum):
     BUY = "buy"
     SELL = "sell"
+
+    @property
+    def is_buy(self):
+        return self == self.BUY
+
+    @property
+    def is_sell(self):
+        return self == self.SELL
 
 
 class OkxTimeInForce(Enum):
@@ -155,7 +248,12 @@ class OkxOrderStatus(Enum):  # "state"
 
 
 class OkxEnumParser:
-    
+    _okx_trigger_type_map = {
+        OkxTriggerType.LAST_PRICE: TriggerType.LAST_PRICE,
+        OkxTriggerType.INDEX_PRICE: TriggerType.INDEX_PRICE,
+        OkxTriggerType.MARK_PRICE: TriggerType.MARK_PRICE,
+    }
+
     _okx_kline_interval_map = {
         OkxKlineInterval.SECOND_1: KlineInterval.SECOND_1,
         OkxKlineInterval.MINUTE_1: KlineInterval.MINUTE_1,
@@ -172,7 +270,7 @@ class OkxEnumParser:
         OkxKlineInterval.WEEK_1: KlineInterval.WEEK_1,
         OkxKlineInterval.MONTH_1: KlineInterval.MONTH_1,
     }
-    
+
     _okx_order_status_map = {
         OkxOrderStatus.LIVE: OrderStatus.ACCEPTED,
         OkxOrderStatus.PARTIALLY_FILLED: OrderStatus.PARTIALLY_FILLED,
@@ -200,9 +298,14 @@ class OkxEnumParser:
         PositionSide.SHORT: OkxPositionSide.SHORT,
     }
     _order_side_to_okx_map = {v: k for k, v in _okx_order_side_map.items()}
-    
+
     _kline_interval_to_okx_map = {v: k for k, v in _okx_kline_interval_map.items()}
-    
+    _trigger_type_to_okx_map = {v: k for k, v in _okx_trigger_type_map.items()}
+
+    @classmethod
+    def parse_trigger_type(cls, trigger_type: OkxTriggerType) -> TriggerType:
+        return cls._okx_trigger_type_map[trigger_type]
+
     @classmethod
     def parse_kline_interval(cls, interval: OkxKlineInterval) -> KlineInterval:
         return cls._okx_kline_interval_map[interval]
@@ -233,7 +336,7 @@ class OkxEnumParser:
             case OkxOrderType.FOK:
                 return OrderType.LIMIT
             case OkxOrderType.POST_ONLY:
-                return OrderType.LIMIT
+                return OrderType.POST_ONLY
             case _:
                 raise NotImplementedError(
                     f"Cannot parse OrderType from OKX order type {ordType}"
@@ -270,11 +373,17 @@ class OkxEnumParser:
         return cls._order_side_to_okx_map[side]
 
     @classmethod
+    def to_okx_trigger_type(cls, trigger_type: TriggerType) -> OkxTriggerType:
+        return cls._trigger_type_to_okx_map[trigger_type]
+
+    @classmethod
     def to_okx_order_type(
         cls, order_type: OrderType, time_in_force: TimeInForce
     ) -> OkxOrderType:
         if order_type == OrderType.MARKET:
             return OkxOrderType.MARKET
+        elif order_type == OrderType.POST_ONLY:
+            return OkxOrderType.POST_ONLY
 
         match time_in_force:
             case TimeInForce.GTC:
@@ -291,5 +400,167 @@ class OkxEnumParser:
     @classmethod
     def to_okx_kline_interval(cls, interval: KlineInterval) -> OkxKlineInterval:
         if interval not in cls._kline_interval_to_okx_map:
-            raise KlineSupportedError(f"Kline interval {interval} is not supported by OKX")
+            raise KlineSupportedError(
+                f"Kline interval {interval} is not supported by OKX"
+            )
         return cls._kline_interval_to_okx_map[interval]
+
+
+class OkxRateLimiter(RateLimiter):
+    def __init__(self, enable_rate_limit: bool = True):
+        self._throttled: dict[str, Throttled] = {
+            "/api/v5/account/balance": Throttled(
+                quota=rate_limiter.per_sec(5),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/account/positions": Throttled(
+                quota=rate_limiter.per_sec(5),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/trade/order": Throttled(
+                quota=rate_limiter.per_sec(30),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/trade/cancel-order": Throttled(
+                quota=rate_limiter.per_sec(30),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/market/candles": Throttled(
+                quota=rate_limiter.per_sec(20),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/market/history-candles": Throttled(
+                quota=rate_limiter.per_sec(10),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/trade/amend-order": Throttled(
+                quota=rate_limiter.per_sec(30),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/account/config": Throttled(
+                quota=rate_limiter.per_sec(2),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/market/history-index-candles": Throttled(
+                quota=rate_limiter.per_sec(4),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/trade/batch-orders": Throttled(
+                quota=rate_limiter.per_sec(150),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/market/tickers": Throttled(
+                quota=rate_limiter.per_sec(10),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/market/ticker": Throttled(
+                quota=rate_limiter.per_sec(10),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/ws/order": Throttled(
+                quota=rate_limiter.per_sec(30),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/ws/cancel": Throttled(
+                quota=rate_limiter.per_sec(30),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+        }
+
+    def __call__(self, endpoint: str) -> Throttled:
+        return self._throttled[endpoint]
+
+
+class OkxRateLimiterSync(RateLimiterSync):
+    def __init__(self, enable_rate_limit: bool = True):
+        self._throttled: dict[str, ThrottledSync] = {
+            "/api/v5/account/balance": ThrottledSync(
+                quota=rate_limiter_sync.per_sec(5),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/account/positions": ThrottledSync(
+                quota=rate_limiter_sync.per_sec(5),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/trade/order": ThrottledSync(
+                quota=rate_limiter_sync.per_sec(30),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/trade/cancel-order": ThrottledSync(
+                quota=rate_limiter_sync.per_sec(30),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/market/candles": ThrottledSync(
+                quota=rate_limiter_sync.per_sec(20),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/market/history-candles": ThrottledSync(
+                quota=rate_limiter_sync.per_sec(10),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/trade/amend-order": ThrottledSync(
+                quota=rate_limiter_sync.per_sec(30),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/account/config": ThrottledSync(
+                quota=rate_limiter_sync.per_sec(2),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/market/history-index-candles": ThrottledSync(
+                quota=rate_limiter_sync.per_sec(4),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/trade/batch-orders": ThrottledSync(
+                quota=rate_limiter_sync.per_sec(150),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/market/tickers": ThrottledSync(
+                quota=rate_limiter_sync.per_sec(10),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "/api/v5/market/ticker": ThrottledSync(
+                quota=rate_limiter_sync.per_sec(10),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+        }
+
+    def __call__(self, endpoint: str) -> ThrottledSync:
+        return self._throttled[endpoint]
+
+
+def strip_uuid_hyphens(uuid_str: str) -> str:
+    """Remove hyphens from UUID string for OKX API compatibility."""
+    return uuid_str.replace("-", "")
+
+
+def restore_uuid_hyphens(uuid_str: str) -> str:
+    """Restore hyphens to UUID string from OKX API response."""
+    if len(uuid_str) != 32:
+        return uuid_str  # Return as-is if not a valid stripped UUID
+    return f"{uuid_str[:8]}-{uuid_str[8:12]}-{uuid_str[12:16]}-{uuid_str[16:20]}-{uuid_str[20:]}"

@@ -1,24 +1,20 @@
 import warnings
-
-import ccxt 
+import ccxt
 from abc import ABC, abstractmethod
 from typing import Dict, Any, List
-from nexustrader.schema import BaseMarket
-from nexustrader.constants import ExchangeType
-from nexustrader.core.log import SpdLog
-
+from nexustrader.schema import BaseMarket, InstrumentId
+from nexustrader.constants import ExchangeType, AccountType, ConfigType
+from nexustrader.core.nautilius_core import Logger
 
 
 class ExchangeManager(ABC):
-    def __init__(self, config: Dict[str, Any]):
+    def __init__(self, config: ConfigType | None = None):
         self.config = config
         self.api_key = config.get("apiKey", None)
         self.secret = config.get("secret", None)
         self.exchange_id = ExchangeType(config["exchange_id"])
         self.api = self._init_exchange()
-        self._log = SpdLog.get_logger(
-            name=type(self).__name__, level="DEBUG", flush=True
-        )
+        self._log = Logger(name=type(self).__name__)
         self.is_testnet = config.get("sandbox", False)
         self.market: Dict[str, BaseMarket] = {}
         self.market_id: Dict[str, str] = {}
@@ -52,6 +48,13 @@ class ExchangeManager(ABC):
         """
         if mkt.spot:
             return f"{mkt.base}{mkt.quote}.{exchange_suffix}"
+        elif mkt.option:
+            symbol = mkt.symbol
+            parts = symbol.split("-")
+            expiry = parts[1]
+            strike = parts[2]
+            option_type = parts[3]
+            return f"{mkt.base}{mkt.quote}-{expiry}-{strike}-{option_type}.{exchange_suffix}"
         elif mkt.future:
             symbol = mkt.symbol
             expiry_suffix = symbol.split("-")[-1]
@@ -65,58 +68,141 @@ class ExchangeManager(ABC):
     def load_markets(self):
         pass
 
-
-    def linear(self, base: str | None = None, quote: str | None = None, exclude: List[str] | None = None) -> List[str]:
+    def linear(
+        self,
+        base: str | None = None,
+        quote: str | None = None,
+        exclude: List[str] | None = None,
+    ) -> List[str]:
         symbols = []
         for symbol, market in self.market.items():
-            if not (market.linear and market.active and not market.future and not market.option):
+            if not (
+                market.linear
+                and market.active
+                and not market.future
+                and not market.option
+            ):
                 continue
-                
+
             base_match = base is None or market.base == base
             quote_match = quote is None or market.quote == quote
-            
-            if base_match and quote_match and (exclude is None or symbol not in exclude):
+
+            if (
+                base_match
+                and quote_match
+                and (exclude is None or symbol not in exclude)
+            ):
                 symbols.append(symbol)
         return symbols
 
-
-    def inverse(self, base: str | None = None, quote: str | None = None, exclude: List[str] | None = None) -> List[str]:
+    def inverse(
+        self,
+        base: str | None = None,
+        quote: str | None = None,
+        exclude: List[str] | None = None,
+    ) -> List[str]:
         symbols = []
         for symbol, market in self.market.items():
-            if not (market.inverse and market.active and not market.future and not market.option):
+            if not (
+                market.inverse
+                and market.active
+                and not market.future
+                and not market.option
+            ):
                 continue
-                
+
             base_match = base is None or market.base == base
             quote_match = quote is None or market.quote == quote
-            
-            if base_match and quote_match and (exclude is None or symbol not in exclude):
+
+            if (
+                base_match
+                and quote_match
+                and (exclude is None or symbol not in exclude)
+            ):
                 symbols.append(symbol)
         return symbols
 
-
-    def spot(self, base: str | None = None, quote: str | None = None, exclude: List[str] | None = None) -> List[str]:
+    def spot(
+        self,
+        base: str | None = None,
+        quote: str | None = None,
+        exclude: List[str] | None = None,
+    ) -> List[str]:
         symbols = []
         for symbol, market in self.market.items():
             if not (market.spot and market.active and not market.option):
                 continue
-                
+
             base_match = base is None or market.base == base
             quote_match = quote is None or market.quote == quote
-            
-            if base_match and quote_match and (exclude is None or symbol not in exclude):
+
+            if (
+                base_match
+                and quote_match
+                and (exclude is None or symbol not in exclude)
+            ):
                 symbols.append(symbol)
         return symbols
 
-
-    def future(self, base: str | None = None, quote: str | None = None, exclude: List[str] | None = None) -> List[str]:
+    def future(
+        self,
+        base: str | None = None,
+        quote: str | None = None,
+        exclude: List[str] | None = None,
+    ) -> List[str]:
         symbols = []
         for symbol, market in self.market.items():
             if not (market.future and market.active and not market.option):
                 continue
-                
+
             base_match = base is None or market.base == base
             quote_match = quote is None or market.quote == quote
-            
-            if base_match and quote_match and (exclude is None or symbol not in exclude):
+
+            if (
+                base_match
+                and quote_match
+                and (exclude is None or symbol not in exclude)
+            ):
                 symbols.append(symbol)
         return symbols
+
+    def option(
+        self,
+        base: str | None = None,
+        quote: str | None = None,
+        exclude: List[str] | None = None,
+    ) -> List[str]:
+        symbols = []
+        for symbol, market in self.market.items():
+            if not market.active:
+                continue
+
+            base_match = base is None or market.base == base
+            quote_match = quote is None or market.quote == quote
+
+            if (
+                base_match
+                and quote_match
+                and (exclude is None or symbol not in exclude)
+            ):
+                symbols.append(symbol)
+        return symbols
+
+    @abstractmethod
+    def validate_public_connector_config(
+        self, account_type: AccountType, basic_config: Any
+    ) -> None:
+        """Validate public connector configuration for this exchange"""
+        pass
+
+    @abstractmethod
+    def validate_public_connector_limits(
+        self, existing_connectors: Dict[AccountType, Any]
+    ) -> None:
+        """Validate public connector limits for this exchange"""
+        pass
+
+    @abstractmethod
+    def instrument_id_to_account_type(self, instrument_id: InstrumentId) -> AccountType:
+        """Convert an instrument ID to the appropriate account type for this exchange"""
+        pass

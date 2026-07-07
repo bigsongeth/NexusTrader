@@ -1,5 +1,6 @@
+import pandas as pd
 from decimal import Decimal
-from typing import Dict, List, Tuple, Any
+from typing import Dict, List, Any
 from typing import Optional
 from msgspec import Struct, field
 from nexustrader.core.nautilius_core import UUID4
@@ -11,14 +12,66 @@ from nexustrader.constants import (
     PositionSide,
     InstrumentType,
     ExchangeType,
-    SubmitType,
     AlgoOrderStatus,
     KlineInterval,
     TriggerType,
+    DataType,
 )
 
 
+class BatchOrder(Struct, kw_only=True):
+    symbol: str
+    side: OrderSide
+    type: OrderType
+    amount: Decimal
+    price: Decimal | None = None  # for market order, the price is None
+    time_in_force: TimeInForce | None = TimeInForce.GTC
+    reduce_only: bool = False
+    kwargs: Dict[str, Any] = field(default_factory=dict)
+
+
+class Symbol(str):
+    """Symbol class that inherits from string with all InstrumentId methods."""
+
+    def __new__(cls, value: str):
+        instance = str.__new__(cls, value)
+        instance._instrument_id = None
+        return instance
+
+    def __init__(self, value: str):
+        super().__init__()
+        self._instrument_id = InstrumentId.from_str(value)
+
+    @property
+    def is_spot(self) -> bool:
+        return self._instrument_id.is_spot
+
+    @property
+    def is_linear(self) -> bool:
+        return self._instrument_id.is_linear
+
+    @property
+    def is_inverse(self) -> bool:
+        return self._instrument_id.is_inverse
+
+    @property
+    def id(self) -> str:
+        """Get the id from the symbol."""
+        return self._instrument_id.id
+
+    @property
+    def exchange(self) -> ExchangeType:
+        """Get the exchange from the symbol."""
+        return self._instrument_id.exchange
+
+    @property
+    def type(self) -> InstrumentType:
+        """Get the instrument type from the symbol."""
+        return self._instrument_id.type
+
+
 class InstrumentId(Struct):
+    id: str
     symbol: str
     exchange: ExchangeType
     type: InstrumentType
@@ -55,10 +108,15 @@ class InstrumentId(Struct):
         else:
             type = InstrumentType.SPOT
 
-        return cls(symbol=symbol, exchange=ExchangeType(exchange.lower()), type=type)
+        return cls(
+            id=symbol_prefix,
+            symbol=symbol,
+            exchange=ExchangeType(exchange.lower()),
+            type=type,
+        )
 
 
-class BookL1(Struct, gc=False):
+class BookL1(Struct, gc=False, frozen=True):
     exchange: ExchangeType
     symbol: str
     bid: float
@@ -75,24 +133,36 @@ class BookL1(Struct, gc=False):
     def spread(self) -> float:
         return self.ask - self.bid
 
+    @property
+    def weighted_mid(self) -> float:
+        return (self.bid * self.ask_size + self.ask * self.bid_size) / (
+            self.ask_size + self.bid_size
+        )
 
-class BookL2(Struct):
+
+class BookOrderData(Struct, gc=False, frozen=True):
+    price: float
+    size: float
+
+
+class BookL2(Struct, frozen=True):
     exchange: ExchangeType
     symbol: str
-    bids: List[Tuple[float, float]]
-    asks: List[Tuple[float, float]]
+    bids: List[BookOrderData]  # desc order
+    asks: List[BookOrderData]  # asc order
     timestamp: int
 
 
-class Trade(Struct, gc=False):
+class Trade(Struct, gc=False, frozen=True):
     exchange: ExchangeType
+    side: OrderSide
     symbol: str
     price: float
     size: float
     timestamp: int
 
 
-class Kline(Struct, gc=False, kw_only=True):
+class Kline(Struct, gc=False, kw_only=True, frozen=True, omit_defaults=True):
     exchange: ExchangeType
     symbol: str
     interval: KlineInterval
@@ -100,23 +170,25 @@ class Kline(Struct, gc=False, kw_only=True):
     high: float
     low: float
     close: float
-    volume: float
-    quote_volume: float | None = None # only for binance and okx
-    taker_volume: float | None = None # only for binance
-    taker_quote_volume: float | None = None # only for binance
+    volume: float | None = None
+    buy_volume: float | None = None  # for trade aggregation only add trade.side == BUY
+    quote_volume: float | None = None  # only for binance and okx
+    taker_volume: float | None = None  # only for binance
+    taker_quote_volume: float | None = None  # only for binance
+    turnover: float | None = None  # only for bybit
     start: int
     timestamp: int
     confirm: bool
 
 
-class MarkPrice(Struct, gc=False):
+class MarkPrice(Struct, gc=False, frozen=True):
     exchange: ExchangeType
     symbol: str
     price: float
     timestamp: int
 
 
-class FundingRate(Struct, gc=False):
+class FundingRate(Struct, gc=False, frozen=True):
     exchange: ExchangeType
     symbol: str
     rate: float
@@ -124,7 +196,22 @@ class FundingRate(Struct, gc=False):
     next_funding_time: int
 
 
-class IndexPrice(Struct, gc=False):
+class Ticker(Struct, gc=False, kw_only=True):
+    """
+    Universal ticker data structure supporting all exchanges.
+    volumeCcy: for linear and spot markets, it is the volume in quote currency.
+    For inverse markets, it is the volume in base currency.
+    """
+
+    exchange: ExchangeType
+    symbol: str
+    last_price: float
+    timestamp: int
+    volume: float
+    volumeCcy: float
+
+
+class IndexPrice(Struct, gc=False, frozen=True):
     exchange: ExchangeType
     symbol: str
     price: float
@@ -134,33 +221,93 @@ class IndexPrice(Struct, gc=False):
 class OrderSubmit(Struct):
     symbol: str
     instrument_id: InstrumentId
-    submit_type: SubmitType
-    uuid: str = field(default_factory=lambda: UUID4().value)
-    order_id: str | int | None = None
-    side: OrderSide | None = None
-    type: OrderType | None = None
-    amount: Decimal | None = None
-    price: Decimal | None = None
+    kwargs: Dict[str, Any] = field(default_factory=dict)
+
+
+class BatchOrderSubmit(OrderSubmit, kw_only=True):
+    oid: str
+    side: OrderSide
+    type: OrderType
+    amount: Decimal
+    price: Decimal | None = None  # for market order, the price is None
     time_in_force: TimeInForce | None = TimeInForce.GTC
-    position_side: PositionSide | None = None
-    duration: int | None = None
+    reduce_only: bool = False
+
+
+class CreateOrderSubmit(OrderSubmit, kw_only=True):
+    oid: str
+    idempotency_key: str | None = None
+    side: OrderSide
+    type: OrderType
+    amount: Decimal
+    price: Decimal | None = None  # for market order, the price is None
+    time_in_force: TimeInForce | None = TimeInForce.GTC
+    reduce_only: bool = False
+    # position_side: PositionSide | None = None
+
+
+class CancelOrderSubmit(OrderSubmit, kw_only=True):
+    oid: str
+
+
+class CancelAllOrderSubmit(OrderSubmit, kw_only=True):
+    pass
+
+
+class TakeProfitAndStopLossOrderSubmit(CreateOrderSubmit, kw_only=True):
+    tp_order_type: OrderType
+    tp_trigger_price: Decimal | None = None
+    tp_price: Decimal | None = None
+    tp_trigger_type: TriggerType = TriggerType.LAST_PRICE
+    sl_order_type: OrderType
+    sl_trigger_price: Decimal | None = None
+    sl_price: Decimal | None = None
+    sl_trigger_type: TriggerType = TriggerType.LAST_PRICE
+
+
+class TWAPOrderSubmit(OrderSubmit, kw_only=True):
+    uuid: str = field(default_factory=lambda: f"ALGO-{UUID4().value}")
+    side: OrderSide
+    amount: Decimal
+    duration: int
+    wait: int
+    position_side: PositionSide
     check_interval: float = 0.1
-    wait: float | None = None
-    trigger_price: Decimal | None = None
-    trigger_type: TriggerType = TriggerType.LAST_PRICE
-    kwargs: Dict[str, Any] = {}
-    status: OrderStatus = OrderStatus.INITIALIZED
+
+
+class CancelTWAPOrderSubmit(OrderSubmit, kw_only=True):
+    uuid: str
+
+
+class ModifyOrderSubmit(OrderSubmit, kw_only=True):
+    oid: str
+    side: OrderSide
+    price: Decimal
+    amount: Decimal
+
+
+class SubscriptionSubmit(Struct):
+    symbols: List[str]
+    data_type: DataType
+    params: Dict[str, Any] = field(default_factory=dict)
+    ready_timeout: int = 60
+    ready: bool = True
+
+
+class UnsubscriptionSubmit(Struct):
+    symbols: List[str]
+    data_type: DataType
+    params: Dict[str, Any] = field(default_factory=dict)
 
 
 class Order(Struct):
     exchange: ExchangeType
     symbol: str
     status: OrderStatus
-    id: Optional[str | int] = None
-    uuid: Optional[str] = None
+    oid: Optional[str] = None
+    eid: Optional[str] = None
     amount: Optional[Decimal] = None
     filled: Optional[Decimal] = None
-    client_order_id: Optional[str] = None
     timestamp: Optional[int] = None
     type: Optional[OrderType] = None
     side: Optional[OrderSide] = None
@@ -177,6 +324,7 @@ class Order(Struct):
     cum_cost: Optional[Decimal] = None
     reduce_only: Optional[bool] = None
     position_side: Optional[PositionSide] = None
+    reason: Optional[str] = None
 
     @property
     def success(self) -> bool:
@@ -185,6 +333,22 @@ class Order(Struct):
     @property
     def is_filled(self) -> bool:
         return self.status == OrderStatus.FILLED
+
+    @property
+    def is_pending(self) -> bool:
+        return self.status == OrderStatus.PENDING
+
+    @property
+    def is_accepted(self) -> bool:
+        return self.status == OrderStatus.ACCEPTED
+
+    @property
+    def is_partially_filled(self) -> bool:
+        return self.status == OrderStatus.PARTIALLY_FILLED
+
+    @property
+    def is_partially_canceled(self) -> bool:
+        return self.status == OrderStatus.CANCELED and self.filled > Decimal("0")
 
     @property
     def is_canceled(self) -> bool:
@@ -196,6 +360,8 @@ class Order(Struct):
             OrderStatus.FILLED,
             OrderStatus.CANCELED,
             OrderStatus.EXPIRED,
+            OrderStatus.CANCEL_FAILED,
+            OrderStatus.FAILED,
         ]
 
     @property
@@ -222,10 +388,22 @@ class Order(Struct):
     def is_sell(self) -> bool:
         return self.side == OrderSide.SELL
 
+    @property
+    def is_maker(self) -> bool:
+        return self.type == OrderType.LIMIT
+
+    @property
+    def is_taker(self) -> bool:
+        return self.type == OrderType.MARKET
+
+    @property
+    def is_post_only(self) -> bool:
+        return self.type == OrderType.POST_ONLY
+
 
 class AlgoOrder(Struct, kw_only=True):
     symbol: str
-    uuid: str  # start with "ALGO-"
+    oid: str  # start with "ALGO-"
     side: OrderSide
     amount: Optional[Decimal] = None
     duration: int
@@ -349,8 +527,8 @@ class Precision(Struct):
     },
     """
 
-    amount: float | None = None
-    price: float | None = None
+    amount: float
+    price: float
     cost: float | None = None
     base: float | None = None
     quote: float | None = None
@@ -478,3 +656,40 @@ class Position(Struct):
     @property
     def is_short(self) -> bool:
         return self.side == PositionSide.SHORT
+
+
+class KlineList(list[Kline]):
+    def __init__(self, klines: list[Kline], fields: list[str] | None = None):
+        super().__init__(klines)
+        self._fields = fields or [
+            "timestamp",
+            "symbol",
+            "open",
+            "high",
+            "low",
+            "close",
+            "volume",
+            "confirm",
+        ]
+        # Validate that all fields exist in Kline
+        for item in self._fields:
+            if not hasattr(Kline, item) and item != "timestamp":
+                raise ValueError(f"Field {item} does not exist in Kline")
+
+    @property
+    def df(self):
+        data = {}
+        for item in self._fields:
+            if item == "timestamp":
+                data[item] = [kline.start for kline in self]
+            else:
+                data[item] = [getattr(kline, item) for kline in self]
+
+        df = pd.DataFrame(data)
+        df["date"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
+        df.set_index("date", inplace=True)
+        return df
+
+    @property
+    def values(self):
+        return sorted(self, key=lambda x: x.timestamp)

@@ -1,41 +1,56 @@
 [project]
 name = "nexustrader"
-version = "0.1.22"
+version = "0.3.38"
 description = "fastest python trading bot"
 authors = [
-    {name = "River-Shi",email = "nachuan.shi.quant@gmail.com"}
+    {name = "Scott",email = "pythonz2002@gmail.com"}
 ]
 license = {text = "MIT LICENSE"}
 readme = "README.md"
-requires-python = ">=3.11,<3.13"
+requires-python = ">=3.11,<3.14"
 dependencies = [
-    "ccxt (>=4.4.57,<5.0.0)",
-    "spdlog (>=2.0.6,<3.0.0)",
-    "aiohttp (<=3.10.11)",
     "numpy (>=1.26.4,<2.2.1)",
-    "orjson (>=3.10.15,<4.0.0)",
-    "pyinstrument (>=5.0.1,<6.0.0)",
     "redis (>=5.2.1,<6.0.0)",
-    "requests (>=2.32.3,<3.0.0)",
-    "streamz (>=0.6.4,<0.7.0)",
-    "picows (>=1.7.2,<2.0.0)",
-    "aiosonic (>=0.22.1,<0.23.0)",
     "msgspec (>=0.19.0,<0.20.0)",
-    "cython (>=3.0.11,<4.0.0)",
-    "certifi (>=2025.1.31,<2026.0.0)",
-    "bcrypt (>=4.2.1,<5.0.0)",
-    "nautilus-trader (>=1.211.0,<2.0.0)",
-    "zmq (>=0.0.0,<0.0.1)",
-    "aiolimiter (>=1.2.1,<2.0.0)",
     "apscheduler (>=3.11.0,<4.0.0)",
-    "dynaconf (>=3.2.7,<4.0.0)",
-    "returns (>=0.24.0,<0.25.0)",
-    "pathlib (>=1.0.1,<2.0.0)",
     "aiosqlite (>=0.21.0,<0.22.0)",
-    "uvloop>=0.21.0",
+    "uvloop>=0.21.0; sys_platform != 'win32'",
+    "throttled-py>=2.2.3",
+    "ccxt>=4.5.22",
+    "asyncpg>=0.30.0",
+    "psycopg2-binary>=2.9.10",
+    "textual>=0.85.0",
+    "click>=8.1.0",
+    "pycryptodome>=3.23.0",
+    "eth-account>=0.13.7",
+    "typing-extensions>=4.12.2",
+    "fastapi>=0.117.1",
+    "uvicorn>=0.36.0",
+    "curl-cffi>=0.13.0",
+    "picows>=1.10.1",
+    "dynaconf[redis]>=3.2.12",
+    "pandas>=3.0.1",
+    "loguru>=0.7.3",
+    "aiohttp>=3.12.0",
+    "orjson>=3.10.0",
 ]
 
+[project.optional-dependencies]
+signal = ["zmq (>=0.0.0,<0.0.1)"]
+tradfi = ["MetaTrader5>=5.0.5640; sys_platform == 'win32'"]
+
+[project.scripts]
+nexustrader-cli = "nexustrader.cli.main:main"
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.5",
+    "pytest-asyncio>=0.25.0",
+    "httpx>=0.28.0",
+    "ruff>=0.11.10",
+    "pyinstrument>=5.0.1",
+]

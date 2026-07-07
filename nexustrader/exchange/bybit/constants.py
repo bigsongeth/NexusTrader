@@ -1,3 +1,8 @@
+from datetime import timedelta
+from throttled.asyncio import Throttled, rate_limiter, RateLimiterType
+from throttled import Throttled as ThrottledSync
+from throttled import rate_limiter as rate_limiter_sync
+
 from nexustrader.constants import (
     AccountType,
     OrderStatus,
@@ -6,9 +11,25 @@ from nexustrader.constants import (
     TimeInForce,
     OrderType,
     KlineInterval,
+    RateLimiter,
+    RateLimiterSync,
+    TriggerType,
 )
 from enum import Enum
 from nexustrader.error import KlineSupportedError
+
+
+class BybitOpType(Enum):
+    AUTH = "auth"
+    PING = "ping"
+    PONG = "pong"
+    ORDER_CREATE = "order.create"
+    ORDER_AMEND = "order.amend"
+    ORDER_CANCEL = "order.cancel"
+    ORDER_CREATE_BATCH = "order.create-batch"
+    ORDER_AMEND_BATCH = "order.amend-batch"
+    ORDER_CANCEL_BATCH = "order.cancel-batch"
+
 
 class BybitKlineInterval(Enum):
     MINUTE_1 = "1"
@@ -40,7 +61,7 @@ class BybitAccountType(AccountType):
     LINEAR_MOCK = "LINEAR_MOCK"
     INVERSE_MOCK = "INVERSE_MOCK"
     SPOT_MOCK = "SPOT_MOCK"
-    
+
     @property
     def exchange_id(self):
         return "bybit"
@@ -66,6 +87,12 @@ class BybitAccountType(AccountType):
         return "wss://stream.bybit.com/v5/private"
 
     @property
+    def ws_api_url(self):
+        if self.is_testnet:
+            return "wss://stream-testnet.bybit.com/v5/trade"
+        return "wss://stream.bybit.com/v5/trade"
+
+    @property
     def is_spot(self):
         return self in {self.SPOT, self.SPOT_TESTNET}
 
@@ -76,23 +103,22 @@ class BybitAccountType(AccountType):
     @property
     def is_inverse(self):
         return self in {self.INVERSE, self.INVERSE_TESTNET}
-    
+
     @property
     def is_mock(self):
         return self in {self.LINEAR_MOCK, self.INVERSE_MOCK, self.SPOT_MOCK}
-    
+
     @property
     def is_linear_mock(self):
         return self == self.LINEAR_MOCK
-    
+
     @property
     def is_inverse_mock(self):
         return self == self.INVERSE_MOCK
-    
+
     @property
     def is_spot_mock(self):
         return self == self.SPOT_MOCK
-        
 
 
 WS_PUBLIC_URL = {
@@ -160,6 +186,9 @@ class BybitPositionIdx(Enum):
     FLAT = 0
     LONG = 1
     SHORT = 2
+
+    def is_one_way_mode(self):
+        return self == self.FLAT
 
 
 class BybitPositionSide(Enum):
@@ -250,10 +279,11 @@ class BybitEnumParser:
         BybitKlineInterval.WEEK_1: KlineInterval.WEEK_1,
         BybitKlineInterval.MONTH_1: KlineInterval.MONTH_1,
     }
-    
+
     _bybit_order_status_map = {
         BybitOrderStatus.NEW: OrderStatus.ACCEPTED,
         BybitOrderStatus.PARTIALLY_FILLED: OrderStatus.PARTIALLY_FILLED,
+        BybitOrderStatus.PARTIALLY_FILLED_CANCELED: OrderStatus.CANCELED,
         BybitOrderStatus.FILLED: OrderStatus.FILLED,
         BybitOrderStatus.CANCELED: OrderStatus.CANCELED,
         BybitOrderStatus.TRIGGERED: OrderStatus.ACCEPTED,
@@ -277,6 +307,7 @@ class BybitEnumParser:
         BybitTimeInForce.IOC: TimeInForce.IOC,
         BybitTimeInForce.GTC: TimeInForce.GTC,
         BybitTimeInForce.FOK: TimeInForce.FOK,
+        BybitTimeInForce.POST_ONLY: TimeInForce.GTC,
     }
 
     _bybit_order_type_map = {
@@ -284,21 +315,36 @@ class BybitEnumParser:
         BybitOrderType.LIMIT: OrderType.LIMIT,
     }
 
+    _bybit_trigger_type_map = {
+        BybitTriggerType.LAST_PRICE: TriggerType.LAST_PRICE,
+        BybitTriggerType.INDEX_PRICE: TriggerType.INDEX_PRICE,
+        BybitTriggerType.MARK_PRICE: TriggerType.MARK_PRICE,
+    }
+
     # Add reverse mapping dictionaries
     _order_status_to_bybit_map = {v: k for k, v in _bybit_order_status_map.items()}
+    # Ensure CANCELED maps to the right status
+    _order_status_to_bybit_map[OrderStatus.CANCELED] = BybitOrderStatus.CANCELED
     _position_side_to_bybit_map = {v: k for k, v in _bybit_position_side_map.items()}
     _order_side_to_bybit_map = {v: k for k, v in _bybit_order_side_map.items()}
     _time_in_force_to_bybit_map = {
         v: k for k, v in _bybit_order_time_in_force_map.items()
     }
+    _time_in_force_to_bybit_map[TimeInForce.GTC] = BybitTimeInForce.GTC
     _order_type_to_bybit_map = {
         v: k for k, v in _bybit_order_type_map.items() if v is not None
     }
     _kline_interval_to_bybit_map = {
         v: k for k, v in _bybit_kline_interval_map.items() if v is not None
     }
-    
-    
+    _trigger_type_to_bybit_map = {
+        v: k for k, v in _bybit_trigger_type_map.items() if v is not None
+    }
+
+    @classmethod
+    def parse_trigger_type(cls, trigger_type: BybitTriggerType) -> TriggerType:
+        return cls._bybit_trigger_type_map[trigger_type]
+
     @classmethod
     def parse_kline_interval(cls, interval: BybitKlineInterval) -> KlineInterval:
         return cls._bybit_kline_interval_map[interval]
@@ -321,7 +367,11 @@ class BybitEnumParser:
         return cls._bybit_order_time_in_force_map[tif]
 
     @classmethod
-    def parse_order_type(cls, order_type: BybitOrderType) -> OrderType:
+    def parse_order_type(
+        cls, order_type: BybitOrderType, time_in_force: TimeInForce | None = None
+    ) -> OrderType:
+        if time_in_force == BybitTimeInForce.POST_ONLY:
+            return OrderType.POST_ONLY
         return cls._bybit_order_type_map[order_type]
 
     @classmethod
@@ -347,5 +397,119 @@ class BybitEnumParser:
     @classmethod
     def to_bybit_kline_interval(cls, interval: KlineInterval) -> BybitKlineInterval:
         if interval not in cls._kline_interval_to_bybit_map:
-            raise KlineSupportedError(f"Kline interval {interval} is not supported by Bybit")
+            raise KlineSupportedError(
+                f"Kline interval {interval} is not supported by Bybit"
+            )
         return cls._kline_interval_to_bybit_map[interval]
+
+    @classmethod
+    def to_bybit_trigger_type(cls, trigger_type: TriggerType) -> BybitTriggerType:
+        return cls._trigger_type_to_bybit_map[trigger_type]
+
+
+class BybitRateLimiter(RateLimiter):
+    def __init__(self, enable_rate_limit: bool = True):
+        self._throttled: dict[str, Throttled] = {
+            "5/s": Throttled(
+                quota=rate_limiter.per_sec(5),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "10/s": Throttled(
+                quota=rate_limiter.per_sec(10),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "20/s": Throttled(
+                quota=rate_limiter.per_sec(20),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "50/s": Throttled(
+                quota=rate_limiter.per_sec(50),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "60/min": Throttled(
+                quota=rate_limiter.per_min(60),
+                timeout=120 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "100/min": Throttled(
+                quota=rate_limiter.per_min(100),
+                timeout=120 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "300/min": Throttled(
+                quota=rate_limiter.per_min(300),
+                timeout=120 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "600/min": Throttled(
+                quota=rate_limiter.per_min(600),
+                timeout=120 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "public": Throttled(
+                quota=rate_limiter.per_duration(timedelta(seconds=5), limit=600),
+                timeout=60 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+        }
+
+    def __call__(self, rate: str) -> Throttled:
+        return self._throttled[rate]
+
+
+class BybitRateLimiterSync(RateLimiterSync):
+    def __init__(self, enable_rate_limit: bool = True):
+        self._throttled: dict[str, ThrottledSync] = {
+            "5/s": ThrottledSync(
+                quota=rate_limiter_sync.per_sec(5),
+                timeout=2 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "10/s": ThrottledSync(
+                quota=rate_limiter_sync.per_sec(10),
+                timeout=2 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "20/s": ThrottledSync(
+                quota=rate_limiter_sync.per_sec(20),
+                timeout=2 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "50/s": ThrottledSync(
+                quota=rate_limiter_sync.per_sec(50),
+                timeout=2 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "60/min": ThrottledSync(
+                quota=rate_limiter_sync.per_min(60),
+                timeout=120 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "100/min": ThrottledSync(
+                quota=rate_limiter_sync.per_min(100),
+                timeout=120 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "300/min": ThrottledSync(
+                quota=rate_limiter_sync.per_min(300),
+                timeout=120 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "600/min": ThrottledSync(
+                quota=rate_limiter_sync.per_min(600),
+                timeout=120 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+            "public": ThrottledSync(
+                quota=rate_limiter_sync.per_duration(timedelta(seconds=5), limit=600),
+                timeout=5 if enable_rate_limit else -1,
+                using=RateLimiterType.GCRA.value,
+            ),
+        }
+
+    def __call__(self, rate: str) -> ThrottledSync:
+        return self._throttled[rate]
