@@ -815,12 +815,16 @@ class MockLinearConnector:
         self._apply_fee(order)
 
     async def _handle_pnl_update(self):
+        # AsyncCache._sync_pnl 在 0.3.x 重构中被移除，但此处仍在调用（上游 bug）。
+        # 缺失时跳过 PnL 落库，仅维持未实现盈亏的内存更新，避免任务崩溃。
+        sync_pnl = getattr(self._cache, "_sync_pnl", None)
         while True:
             pnl, unrealized_pnl = self.pnl, self.unrealized_pnl
             self._log.debug(f"Updating pnl: {pnl}, unrealized_pnl: {unrealized_pnl}")
             await asyncio.sleep(self._update_interval)
             self._update_unrealized_pnl()
-            await self._cache._sync_pnl(self._clock.timestamp_ms(), pnl, unrealized_pnl)
+            if sync_pnl is not None:
+                await sync_pnl(self._clock.timestamp_ms(), pnl, unrealized_pnl)
 
     async def connect(self):
         self._log.debug(f"Starting mock connector for {self._account_type}")
@@ -829,6 +833,6 @@ class MockLinearConnector:
         self._task_manager.create_task(self._handle_pnl_update())
 
     async def disconnect(self):
-        await self._cache._sync_pnl(
-            self._clock.timestamp_ms(), self.pnl, self.unrealized_pnl
-        )
+        sync_pnl = getattr(self._cache, "_sync_pnl", None)  # 同 _handle_pnl_update：上游已移除该方法
+        if sync_pnl is not None:
+            await sync_pnl(self._clock.timestamp_ms(), self.pnl, self.unrealized_pnl)

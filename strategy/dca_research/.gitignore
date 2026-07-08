@@ -1,0 +1,12 @@
+data/
+charts/
+*.log
+paper_state.json
+paper_status.json
+paper_trades.csv
+paper.pid
+grid_results.parquet
+grid_passed.parquet
+curves.json
+dca_dashboard.html
+__pycache__/

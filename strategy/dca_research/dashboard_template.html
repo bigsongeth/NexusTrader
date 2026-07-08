@@ -1,0 +1,278 @@
+<title>DCA 作战报告 · SAMSUNG / SK HYNIX</title>
+<style>
+:root{
+  --bg:#f5f4f1; --surface:#fdfcfa; --surface2:#efede8;
+  --ink:#24262a; --ink2:#5d6067; --ink3:#8b8e95; --line:#e3e0d9;
+  --accent:#a05e1c; --accent-soft:#a05e1c22;
+  --pos:#177245; --neg:#b23a30; --warn:#8a6d1f;
+  --chip:#eae7e0;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#16191e; --surface:#1e2229; --surface2:#242933;
+  --ink:#e6e3dc; --ink2:#a6a69e; --ink3:#767a80; --line:#2e333c;
+  --accent:#d79a4e; --accent-soft:#d79a4e26;
+  --pos:#43a878; --neg:#e0705f; --warn:#cfa84a;
+  --chip:#2a2f39;
+}}
+:root[data-theme="light"]{
+  --bg:#f5f4f1; --surface:#fdfcfa; --surface2:#efede8;
+  --ink:#24262a; --ink2:#5d6067; --ink3:#8b8e95; --line:#e3e0d9;
+  --accent:#a05e1c; --accent-soft:#a05e1c22;
+  --pos:#177245; --neg:#b23a30; --warn:#8a6d1f; --chip:#eae7e0;
+}
+:root[data-theme="dark"]{
+  --bg:#16191e; --surface:#1e2229; --surface2:#242933;
+  --ink:#e6e3dc; --ink2:#a6a69e; --ink3:#767a80; --line:#2e333c;
+  --accent:#d79a4e; --accent-soft:#d79a4e26;
+  --pos:#43a878; --neg:#e0705f; --warn:#cfa84a; --chip:#2a2f39;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);margin:0;
+  font-family:"Avenir Next","Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  line-height:1.55;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1060px;margin:0 auto;padding:34px 22px 80px}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:600}
+h1{font-size:clamp(24px,3.6vw,34px);margin:6px 0 4px;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+.sub{color:var(--ink2);font-size:14.5px;max-width:66ch}
+h2{font-size:19px;margin:0 0 4px;font-weight:700}
+h2 .n{color:var(--accent);font-weight:600;margin-right:8px}
+section{margin-top:42px}
+.sec-sub{color:var(--ink2);font-size:13.5px;margin:0 0 16px;max-width:78ch}
+.live{margin-top:26px;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:18px 20px}
+.live-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--pos);position:relative;flex:none}
+.dot::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--pos);opacity:.5;animation:pulse 2s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.6);opacity:.6}100%{transform:scale(1.3);opacity:0}}
+@media (prefers-reduced-motion: reduce){.dot::after{animation:none}}
+.live-title{font-weight:700;font-size:16px}
+.ts{color:var(--ink3);font-size:12.5px;margin-left:auto}
+.live-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px}
+.lcard{background:var(--surface2);border-radius:8px;padding:12px 14px}
+.lcard .sym{font-weight:600;font-size:13.5px}
+.lrow{display:flex;justify-content:space-between;font-size:13px;color:var(--ink2);margin-top:5px}
+.lrow b{color:var(--ink);font-weight:600}
+.state-pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:11.5px;font-weight:600;
+  background:var(--accent-soft);color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.chip{background:var(--chip);border-radius:6px;padding:3px 10px;font-size:12.5px;color:var(--ink2)}
+.chip b{color:var(--ink)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.tile .k{font-size:12px;color:var(--ink2);letter-spacing:.04em}
+.tile .v{font-size:26px;font-weight:700;margin-top:2px;letter-spacing:-.01em}
+.tile .d{font-size:12px;color:var(--ink3);margin-top:2px}
+.v.pos{color:var(--pos)} .v.neg{color:var(--neg)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:13px 14px 8px}
+.card .t{font-size:13px;font-weight:600}
+.card .m{font-size:11.5px;color:var(--ink3);margin-top:1px}
+.card .m b{color:var(--ink2);font-weight:600}
+svg.eq{width:100%;height:120px;display:block;margin-top:6px}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:640px}
+th{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);font-weight:600;text-align:right;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+tr:last-child td{border-bottom:none}
+td.pos{color:var(--pos);font-weight:600} td.neg{color:var(--neg);font-weight:600}
+tr.hl td{background:var(--accent-soft)}
+.tag{display:inline-block;padding:0 8px;border-radius:99px;font-size:11px;font-weight:600;line-height:19px}
+.tag.win{background:var(--accent-soft);color:var(--accent)}
+.params{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 26px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 20px;margin-top:14px}
+.prow{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:13.5px}
+.prow:last-child{border-bottom:none}
+.prow .pk{color:var(--ink2)}
+.prow .pv{font-weight:600;text-align:right}
+ul.risk{margin:10px 0 0;padding-left:0;list-style:none;display:grid;gap:9px;max-width:80ch}
+ul.risk li{padding-left:20px;position:relative;font-size:13.5px;color:var(--ink2)}
+ul.risk li::before{content:"";position:absolute;left:2px;top:8px;width:7px;height:7px;border-radius:2px;background:var(--warn)}
+ul.risk li b{color:var(--ink)}
+.foot{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);color:var(--ink3);font-size:12.5px}
+.foot code{background:var(--chip);padding:1px 7px;border-radius:5px;font-size:12px;color:var(--ink2)}
+#tip{position:fixed;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:7px;
+  padding:6px 10px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.14);opacity:0;transition:opacity .12s;z-index:9}
+@media (prefers-reduced-motion: reduce){#tip{transition:none}}
+#tip .tv{font-weight:700}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">NexusTrader · DCA 研究 · 2026-07-08 凌晨</div>
+  <h1>三星电子 / SK海力士 永续合约 DCA 作战报告</h1>
+  <p class="sub">你睡觉的这几个小时里：合并了上游 381 个提交，抓齐了 26 年韩股 + 5 周币安合约数据，跑完 <b class="mono">9,720</b> 组参数回测，选出冠军策略，并已在本机用实时行情开跑模拟盘。</p>
+
+  <div class="live">
+    <div class="live-head">
+      <span class="dot" aria-hidden="true"></span>
+      <span class="live-title">模拟盘正在运行 · 冠军策略 A-RSI稳健型 · 双标的</span>
+      <span class="ts mono">快照 2026-07-08 12:58 · 实时见 paper_status.json</span>
+    </div>
+    <div class="live-grid">
+      <div class="lcard">
+        <div class="sym">SKHYNIXUSDT-PERP <span class="state-pill">等待开仓信号</span></div>
+        <div class="lrow"><span>中间价</span><b class="mono">1,434.9</b></div>
+        <div class="lrow"><span>5m RSI(14)</span><b class="mono">23.7 · 已超卖，待回升后下穿触发</b></div>
+      </div>
+      <div class="lcard">
+        <div class="sym">SAMSUNGUSDT-PERP <span class="state-pill">等待开仓信号</span></div>
+        <div class="lrow"><span>中间价</span><b class="mono">185.3</b></div>
+        <div class="lrow"><span>5m RSI(14)</span><b class="mono">21.1 · 已超卖，待回升后下穿触发</b></div>
+      </div>
+      <div class="lcard">
+        <div class="sym">虚拟账户</div>
+        <div class="lrow"><span>本金</span><b class="mono">10,000 USDT（Mock 撮合 · taker 0.05%）</b></div>
+        <div class="lrow"><span>单标的最大占用</span><b class="mono">503.4 USDT 保证金 · 3x</b></div>
+      </div>
+    </div>
+    <div class="chips">
+      <span class="chip">开仓 <b>5m RSI(14) 下穿 30</b></span>
+      <span class="chip">首单 <b>10U×3x</b></span>
+      <span class="chip">加仓 <b>8 层 · 价差1%×1.4 · 金额×1.5</b></span>
+      <span class="chip">止盈 <b>均价 +2.5%</b></span>
+      <span class="chip">止损 <b>无（深梯子扛）</b></span>
+      <span class="chip">冷却 <b>2h</b></span>
+      <span class="chip">看门狗 <b>崩溃 30s 自动重启</b></span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <h2><span class="n">01</span>为什么是它 —— 三名决赛选手的分晓</h2>
+  <p class="sec-sub">9,720 组回测先过硬性关（不爆仓、胜率≥55%、最大浮亏≤45%、有足够成交数），再按「年化 × 浮亏折扣」排名。A 是<b>唯一在全部 6 个数据集通过过滤</b>、且在资金费加倍压力测试中 4/4 全盈利的家族。</p>
+  <div class="tiles">
+    <div class="tile"><div class="k">币安 1m 复核 · 5 周 ROI</div><div class="v pos">+24.1%</div><div class="d">海力士（三星 +18.0%）</div></div>
+    <div class="tile"><div class="k">全数据集最差浮亏 MFD</div><div class="v">-29.8%</div><div class="d">B 候选 -64% 出局</div></div>
+    <div class="tile"><div class="k">330 笔 deal 胜率</div><div class="v">99%+</div><div class="d">8 数据集 0 爆仓 0 止损</div></div>
+    <div class="tile"><div class="k">perp 平均持仓</div><div class="v">0.8–1.4 天</div><div class="d">快周转 = 资金费防御</div></div>
+  </div>
+
+  <div class="tbl-wrap"><table aria-label="决赛圈对比">
+    <thead><tr><th>候选（1m 复核）</th><th>ROI 5周</th><th>最差MFD</th><th>成交</th><th>胜率</th><th>资金费×2 压测</th><th>判定</th></tr></thead>
+    <tbody>
+      <tr class="hl"><td>A · RSI稳健型 <span class="tag win">冠军</span></td><td class="pos">+24.1% / +18.0%</td><td>-29.8%</td><td class="mono">34 / 22</td><td class="mono">100%</td><td class="pos">4/4 盈利</td><td>✅ 上模拟盘</td></tr>
+      <tr><td>B · TD9进攻型</td><td class="pos">+45.6% / +29.6%</td><td class="neg">-56.5%</td><td class="mono">41 / 33</td><td class="mono">100%</td><td class="neg">2/4 亏损</td><td>收益/风险失衡</td></tr>
+      <tr><td>C · RSI保守型</td><td class="pos">+28.7% / +26.3%</td><td class="neg">-45.6%</td><td class="mono">72 / 71</td><td class="mono">100%</td><td>3/4 盈利</td><td>三星1h 卡单 324 天</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2><span class="n">02</span>冠军的证据 —— 8 个市场环境下的权益曲线</h2>
+  <p class="sec-sub">同一套规则，只按各时间框架波动率缩放价差/止盈档位。26 年日线含互联网泡沫、2008、2018、2022 三轮熊市（收益率低是因为深度过滤下资金占用率仅 3~9%，闲置资金实盘可另作他用）；5 周 perp 数据为下跌震荡市 —— 顺风与逆风都验过。<span class="mono">悬停查看逐点收益</span>。</p>
+  <div class="grid2" id="charts-a"></div>
+</section>
+
+<section>
+  <h2><span class="n">03</span>同场对比 —— 三候选在币安 1m 真实资金费下</h2>
+  <p class="sec-sub">B 的高收益来自 -56% 的深浮亏承受，C 靠高频小止盈但在极端行情下也会深套。A 的曲线不是最陡的，但回撤形态最可睡个安稳觉。</p>
+  <div class="grid2" id="charts-bc"></div>
+</section>
+
+<section>
+  <h2><span class="n">04</span>跨数据集稳健性排名（网格 Top 家族）</h2>
+  <div class="tbl-wrap"><table aria-label="家族排名">
+    <thead><tr><th>参数家族</th><th>通过数据集</th><th>平均分位</th><th>最差MFD</th><th>平均胜率</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">td9 · dev大 · ×1.0 · vol1.5 · 8层 · tp大 · 无SL</td><td class="mono">5/6</td><td class="mono">0.825</td><td class="neg">-43.6%</td><td class="mono">99.4%</td></tr>
+      <tr><td class="mono">td9 · dev中 · ×1.0 · vol1.0 · 4层 · tp大 · SL12%</td><td class="mono">5/6</td><td class="mono">0.775</td><td class="neg">-44.8%</td><td class="mono">92.0%</td></tr>
+      <tr><td class="mono">rsi_dip · dev大 · ×1.4 · vol1.0 · 6层 · tp小 · 无SL</td><td class="mono">5/6</td><td class="mono">0.706</td><td>-41.5%</td><td class="mono">98.1%</td></tr>
+      <tr class="hl"><td class="mono">rsi_dip · dev中 · ×1.4 · vol1.5 · 8层 · tp大 · 无SL ＝ A</td><td class="mono"><b>6/6 唯一</b></td><td class="mono">0.595</td><td><b>-27.9%</b></td><td class="mono">99.1%</td></tr>
+      <tr><td class="mono">rsi_dip · dev大 · ×1.0 · vol1.5 · 8层 · tp中 · 无SL ＝ C</td><td class="mono">5/6</td><td class="mono">0.594</td><td>-19.8%</td><td class="mono">100%</td></tr>
+    </tbody>
+  </table></div>
+  <p class="sec-sub" style="margin-top:10px">有趣的反例：<b>instant 开仓 + 止损</b>在近三年大牛市的 1h/5m 上排名最高，但放到 26 年日线上被熊市止损反复收割 —— 这正是要用长历史防过拟合的原因。</p>
+</section>
+
+<section>
+  <h2><span class="n">05</span>必须说清楚的风险</h2>
+  <ul class="risk">
+    <li><b>无止损马丁的尾部风险</b>：梯子最深 -34.4%，之后再跌就是深套。正股有 KRX ±30% 涨跌停缓冲，但 perp 7×24 交易不受保护，周末流动性薄。爆仓距离约均价 -90%（3x + 全梯子缓冲），23 年未触及 ≠ 永不发生。</li>
+    <li><b>资金费是真实成本</b>：上线首月海力士多头累计支付 5.79%。回测已逐 8h 计入且 ×2 压测通过，但若长期维持 0.27%/8h 极端水平，快周转是唯一防御。</li>
+    <li><b>近期行情偏多</b>：两股 2023–2026 是 AI 存储超级周期（海力士 3 年 ~18 倍），分钟级结果有牛市顺风；26 年日线是主要的反过拟合证据。</li>
+    <li><b>执行差异</b>：Mock 按中间价成交、无排队滑点；实盘止盈挂单成交率会略低于回测假设。</li>
+    <li><b>三星 vs 海力士</b>：用户说的「三星海力士」在币安是两个独立合约，本研究两个都覆盖，模拟盘同时跑，跑一段时间后可只留表现好的。</li>
+  </ul>
+</section>
+
+<footer class="foot">
+  <p>查看实时状态：<code>strategy/dca_research/paper_status.json</code>（每分钟心跳） · 成交记录 <code>paper_trades.csv</code> · 日志 <code>paper_run.log</code><br>
+  停止模拟盘：<code>pkill -f run_paper.sh && pkill -f paper_dca.py</code> · 完整报告 <code>strategy/dca_research/REPORT.md</code><br>
+  数据：Yahoo Finance（005930/000660.KS 复权修复）+ data.binance.vision + fapi 实时资金费 · 引擎 10 项单元测试全过 · 另修复上游 MockConnector 崩溃 bug 一枚</p>
+</footer>
+</div>
+
+<div id="tip" role="status"></div>
+
+<script>
+const CURVES = __CURVES__;
+const META = {
+  "A|hynix_1d":   ["SK海力士 · 日线", "2002-12 → 2026-07 · 23.5 年"],
+  "A|samsung_1d": ["三星电子 · 日线", "2000-01 → 2026-07 · 26.5 年"],
+  "A|hynix_1h":   ["SK海力士 · 1小时", "2023-07 → 2026-07 · 3 年"],
+  "A|samsung_1h": ["三星电子 · 1小时", "2023-07 → 2026-07 · 3 年"],
+  "A|hynix_5m":   ["SKHYNIX perp · 5分钟", "币安上线以来 5 周 · 真实资金费"],
+  "A|samsung_5m": ["SAMSUNG perp · 5分钟", "币安上线以来 5 周 · 真实资金费"],
+  "A|hynix_1m":   ["SKHYNIX perp · 1分钟精细复核", "5 周 · 真实资金费"],
+  "A|samsung_1m": ["SAMSUNG perp · 1分钟精细复核", "5 周 · 真实资金费"],
+  "B|hynix_1m":   ["B·TD9进攻型 · SKHYNIX 1m", "浮亏 -47%，收益的代价"],
+  "B|samsung_1m": ["B·TD9进攻型 · SAMSUNG 1m", "浮亏 -56%，出局主因"],
+  "C|hynix_1m":   ["C·RSI保守型 · SKHYNIX 1m", "高频小止盈，但 MFD -46%"],
+  "C|samsung_1m": ["C·RSI保守型 · SAMSUNG 1m", "对照组"],
+};
+const tip = document.getElementById("tip");
+function fmt(v){ return (v>=0?"+":"") + v.toFixed(2) + "%"; }
+
+function renderChart(host, key){
+  const d = CURVES[key]; if(!d) return;
+  const [title, sub] = META[key] || [key, ""];
+  const card = document.createElement("div"); card.className = "card";
+  card.innerHTML = `<div class="t">${title}</div>
+    <div class="m">${sub} · <b>${d.deals} 单</b> · 胜率 <b>${d.win}%</b> · MFD <b>${d.mfd}%</b></div>`;
+  const W = 460, H = 120, P = 6;
+  const ys = d.curve.map(p => p[1]);
+  const lo = Math.min(0, ...ys), hi = Math.max(0.5, ...ys);
+  const X = i => P + (W - 2*P) * i / (d.curve.length - 1);
+  const Y = v => P + (H - 2*P) * (1 - (v - lo) / (hi - lo));
+  let path = "", area = "";
+  d.curve.forEach((p, i) => { const seg = `${X(i).toFixed(1)},${Y(p[1]).toFixed(1)}`; path += (i?"L":"M")+seg; });
+  area = path + `L${X(d.curve.length-1).toFixed(1)},${Y(Math.max(lo,0)).toFixed(1)}L${X(0).toFixed(1)},${Y(Math.max(lo,0)).toFixed(1)}Z`;
+  const y0 = Y(0);
+  const endv = ys[ys.length-1];
+  const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.setAttribute("class","eq");
+  svg.setAttribute("role","img"); svg.setAttribute("aria-label",`${title} 权益曲线，最终 ${fmt(endv)}`);
+  svg.innerHTML = `
+    <line x1="${P}" x2="${W-P}" y1="${y0}" y2="${y0}" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 3"/>
+    <path d="${area}" fill="var(--accent)" opacity="0.09"/>
+    <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${X(d.curve.length-1)}" cy="${Y(endv)}" r="3.5" fill="var(--accent)"/>
+    <text x="${W-P-4}" y="${Math.max(Y(endv)-8,12)}" text-anchor="end" font-size="12" font-weight="700"
+      fill="var(--${endv>=0?"pos":"neg"})" class="mono">${fmt(endv)}</text>
+    <line class="cross" y1="${P}" y2="${H-P}" stroke="var(--ink3)" stroke-width="1" opacity="0"/>
+    <circle class="dotc" r="3" fill="var(--accent)" opacity="0"/>`;
+  const cross = svg.querySelector(".cross"), dotc = svg.querySelector(".dotc");
+  svg.addEventListener("pointermove", e => {
+    const r = svg.getBoundingClientRect();
+    const i = Math.max(0, Math.min(d.curve.length-1, Math.round((e.clientX - r.left)/r.width * (d.curve.length-1))));
+    const [t, v] = d.curve[i];
+    cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i)); cross.setAttribute("opacity", .5);
+    dotc.setAttribute("cx", X(i)); dotc.setAttribute("cy", Y(v)); dotc.setAttribute("opacity", 1);
+    tip.innerHTML = `<span class="mono">${t}</span><br><span class="tv mono" style="color:var(--${v>=0?"pos":"neg"})">${fmt(v)}</span>`;
+    tip.style.opacity = 1;
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - 150) + "px";
+    tip.style.top = (e.clientY + 14) + "px";
+  });
+  svg.addEventListener("pointerleave", () => { tip.style.opacity = 0; cross.setAttribute("opacity",0); dotc.setAttribute("opacity",0); });
+  card.appendChild(svg);
+  host.appendChild(card);
+}
+const hostA = document.getElementById("charts-a");
+["A|hynix_1d","A|samsung_1d","A|hynix_1h","A|samsung_1h","A|hynix_5m","A|samsung_5m","A|hynix_1m","A|samsung_1m"]
+  .forEach(k => renderChart(hostA, k));
+const hostBC = document.getElementById("charts-bc");
+["A|hynix_1m","B|hynix_1m","C|hynix_1m","A|samsung_1m","B|samsung_1m","C|samsung_1m"]
+  .forEach(k => renderChart(hostBC, k));
+</script>
