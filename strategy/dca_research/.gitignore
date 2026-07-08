@@ -10,3 +10,4 @@ grid_passed.parquet
 curves.json
 dca_dashboard.html
 __pycache__/
+dca_viewer.html

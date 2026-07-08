@@ -186,6 +186,7 @@ class Deal:
     funding: float = 0.0
     mfd: float = 0.0          # 最大浮亏（占用保证金的比例，负数）
     reason: str = ""          # tp / sl / liq / eof
+    fills: list = field(default_factory=list)  # 逐笔成交 (bar_i, px, qty, kind, avg_after)
 
 
 @dataclass
@@ -286,6 +287,7 @@ def run_dca(df: pd.DataFrame, cfg: DCAConfig,
             so_next = 0
             deal = Deal(open_i=i, entry=entry, avg=avg, qty=qty)
             deal.fees += fee
+            deal.fills.append((i, entry, q, "BO", avg))
             in_deal = True
             pending_open = False
 
@@ -304,6 +306,7 @@ def run_dca(df: pd.DataFrame, cfg: DCAConfig,
                 deal.fees += fee
                 so_next += 1
                 deal.so_used = so_next
+                deal.fills.append((i, px, q, f"SO{so_next}", avg))
                 so_filled_this_bar = True
 
             # ---- 2) 资金费（对未平仓名义价值）----
@@ -327,6 +330,7 @@ def run_dca(df: pd.DataFrame, cfg: DCAConfig,
                 pnl = qty * (px - avg) - fee
                 cash += pnl
                 deal.fees += fee
+                deal.fills.append((i, px, qty, "LIQ", avg))
                 deal.pnl = cash - (capital + realized_before(res))
                 deal.close_i, deal.reason = i, "liq"
                 res.deals.append(deal)
@@ -343,6 +347,7 @@ def run_dca(df: pd.DataFrame, cfg: DCAConfig,
                     fee = qty * px * cfg.taker_fee
                     cash += qty * (px - avg) - fee
                     deal.fees += fee
+                    deal.fills.append((i, px, qty, "SL", avg))
                     deal.close_i, deal.reason = i, "sl"
                     finalize_deal(deal, res, cash, capital)
                     in_deal = False
@@ -358,6 +363,7 @@ def run_dca(df: pd.DataFrame, cfg: DCAConfig,
                     fee = qty * px * cfg.maker_fee
                     cash += qty * (px - avg) - fee
                     deal.fees += fee
+                    deal.fills.append((i, px, qty, "TP", avg))
                     deal.close_i, deal.reason = i, "tp"
                     finalize_deal(deal, res, cash, capital)
                     in_deal = False

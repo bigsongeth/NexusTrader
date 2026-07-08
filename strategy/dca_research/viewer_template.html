@@ -1,0 +1,281 @@
+<title>DCA 回测明细查看器 · A-RSI稳健型</title>
+<style>
+:root{
+  --bg:#f5f4f1; --surface:#fdfcfa; --surface2:#efede8;
+  --ink:#24262a; --ink2:#5d6067; --ink3:#8b8e95; --line:#e3e0d9;
+  --accent:#a05e1c; --accent-soft:#a05e1c22;
+  --pos:#177245; --neg:#b23a30; --chip:#eae7e0;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#16191e; --surface:#1e2229; --surface2:#242933;
+  --ink:#e6e3dc; --ink2:#a6a69e; --ink3:#767a80; --line:#2e333c;
+  --accent:#d79a4e; --accent-soft:#d79a4e26;
+  --pos:#43a878; --neg:#e0705f; --chip:#2a2f39;
+}}
+:root[data-theme="light"]{
+  --bg:#f5f4f1; --surface:#fdfcfa; --surface2:#efede8;
+  --ink:#24262a; --ink2:#5d6067; --ink3:#8b8e95; --line:#e3e0d9;
+  --accent:#a05e1c; --accent-soft:#a05e1c22;
+  --pos:#177245; --neg:#b23a30; --chip:#eae7e0;
+}
+:root[data-theme="dark"]{
+  --bg:#16191e; --surface:#1e2229; --surface2:#242933;
+  --ink:#e6e3dc; --ink2:#a6a69e; --ink3:#767a80; --line:#2e333c;
+  --accent:#d79a4e; --accent-soft:#d79a4e26;
+  --pos:#43a878; --neg:#e0705f; --chip:#2a2f39;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);margin:0;
+  font-family:"Avenir Next","Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;line-height:1.5}
+.wrap{max-width:1160px;margin:0 auto;padding:26px 20px 60px}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:600}
+h1{font-size:clamp(20px,3vw,27px);margin:4px 0 4px;font-weight:700}
+.sub{color:var(--ink2);font-size:13.5px;max-width:80ch}
+.controls{display:flex;gap:10px;align-items:center;margin:16px 0 6px;flex-wrap:wrap}
+select{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;
+  padding:8px 12px;font-size:14px;font-family:inherit}
+.hint{font-size:12.5px;color:var(--ink3)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin:12px 0 18px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:10px 13px}
+.tile .k{font-size:11.5px;color:var(--ink2)}
+.tile .v{font-size:20px;font-weight:700;margin-top:1px}
+.v.pos{color:var(--pos)} .v.neg{color:var(--neg)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.panel .t{font-size:13.5px;font-weight:700}
+.panel .m{font-size:12px;color:var(--ink3);margin-top:1px}
+svg{display:block;width:100%}
+.split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px}
+@media (max-width:900px){.split{grid-template-columns:1fr}}
+.tblbox{overflow:auto;max-height:430px;border:1px solid var(--line);border-radius:9px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;min-width:560px}
+th{position:sticky;top:0;background:var(--surface2);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;
+  color:var(--ink3);font-weight:600;text-align:right;padding:8px 9px;white-space:nowrap;z-index:1}
+th:first-child,td:first-child{text-align:left}
+td{padding:6px 9px;border-top:1px solid var(--line);text-align:right;white-space:nowrap;cursor:pointer}
+tr.sel td{background:var(--accent-soft)}
+tr:hover td{background:var(--surface2)}
+td.pos{color:var(--pos);font-weight:600} td.neg{color:var(--neg);font-weight:600}
+.legend{display:flex;gap:14px;font-size:11.5px;color:var(--ink2);margin-top:6px;flex-wrap:wrap}
+.lg{display:inline-flex;align-items:center;gap:5px}
+.sw{width:10px;height:10px;border-radius:3px;flex:none}
+#tip{position:fixed;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:7px;
+  padding:6px 9px;font-size:11.5px;box-shadow:0 4px 14px rgba(0,0,0,.15);opacity:0;z-index:9}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+
+<div class="wrap">
+  <div class="eyebrow">NexusTrader · DCA 回测明细 · 冠军策略 A-RSI稳健型</div>
+  <h1>逐笔交易查看器</h1>
+  <p class="sub">规则：5m RSI(14) 下穿 30 开仓 · 8 层加仓（价差按档位×1.4 递增、金额×1.5 递增）· 均价止盈 · 无止损 · 3x。
+  点击「全程总览」上的圆点或交易表任意一行，K线现场会跳到那笔交易；▲ 开仓/加仓、▼ 平仓，虚线为止盈价与均价。时间均为 UTC。</p>
+
+  <div class="controls">
+    <select id="dsSel" aria-label="选择数据集"></select>
+    <span class="hint" id="tfHint"></span>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="panel">
+    <div class="t">全程总览 <span class="m" id="ovLabel"></span></div>
+    <svg id="ov" height="190" viewBox="0 0 1120 190" preserveAspectRatio="none"></svg>
+  </div>
+
+  <div class="split">
+    <div class="panel">
+      <div class="t" id="dtTitle">交易现场</div>
+      <div class="m" id="dtMeta"></div>
+      <svg id="detail" height="330" viewBox="0 0 660 330"></svg>
+      <div class="legend">
+        <span class="lg"><span class="sw" style="background:var(--accent)"></span>开仓/加仓 ▲</span>
+        <span class="lg"><span class="sw" style="background:var(--pos)"></span>止盈平仓 ▼</span>
+        <span class="lg"><span class="sw" style="background:var(--ink3)"></span>虚线：均价 / 止盈价</span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="t">交易明细表 <span class="m" id="tblMeta"></span></div>
+      <div class="tblbox"><table id="tbl">
+        <thead><tr><th>#</th><th>开仓(UTC)</th><th>入场</th><th>加仓</th><th>均价</th><th>平仓价</th><th>盈亏U</th><th>收益率*</th><th>时长</th><th>单笔浮亏</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <div class="m" style="margin-top:6px">*收益率 = 净利 ÷ 该笔实际占用保证金（含手续费与资金费）。单笔浮亏以整套梯子资金为分母。</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="t">权益曲线（占用资金收益 %）</div>
+    <svg id="eq" height="150" viewBox="0 0 1120 150" preserveAspectRatio="none"></svg>
+  </div>
+</div>
+<div id="tip" role="status"></div>
+
+<script>
+const DATA = __DATA__;
+const tip = document.getElementById("tip");
+const $ = id => document.getElementById(id);
+let curKey = Object.keys(DATA)[0], curDeal = null;
+
+function fmtT(sec, tf){
+  const d = new Date(sec * 1000);
+  const p = n => String(n).padStart(2, "0");
+  const ymd = `${d.getUTCFullYear()}-${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())}`;
+  if(tf === "1d") return ymd;
+  return `${ymd.slice(2)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+function fmtDur(h){ return h >= 48 ? (h/24).toFixed(1) + "天" : h.toFixed(1) + "小时"; }
+function el(tag, attrs){ const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for(const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+function showTip(evt, html){
+  tip.innerHTML = html; tip.style.opacity = 1;
+  tip.style.left = Math.min(evt.clientX + 13, innerWidth - 170) + "px";
+  tip.style.top = (evt.clientY + 13) + "px";
+}
+function hideTip(){ tip.style.opacity = 0; }
+
+// ---------- 总览 ----------
+function renderOverview(){
+  const ds = DATA[curKey], svg = $("ov"); svg.innerHTML = "";
+  const W = 1120, H = 190, P = 8;
+  const pts = ds.overview;
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = xs[0], x1 = xs[xs.length-1], lo = Math.min(...ys), hi = Math.max(...ys);
+  const X = t => P + (W-2*P) * (t - x0) / (x1 - x0);
+  const Y = v => P + (H-2*P) * (1 - (v - lo) / (hi - lo || 1));
+  let path = "";
+  pts.forEach((p,i) => path += (i?"L":"M") + X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1));
+  svg.appendChild(el("path", {d: path, fill:"none", stroke:"var(--ink3)", "stroke-width":1.2}));
+  ds.deals.forEach(d => {
+    const c = el("circle", {cx:X(d.openT), cy:Y(d.entry), r:4.5,
+      fill: d.pnl >= 0 ? "var(--pos)" : "var(--neg)", stroke:"var(--bg)", "stroke-width":1, cursor:"pointer"});
+    c.addEventListener("click", () => selectDeal(d.id));
+    c.addEventListener("pointermove", e => showTip(e,
+      `#${d.id} · ${fmtT(d.openT, ds.tf)}<br>入场 <b class="mono">${d.entry}</b> · ${d.so} 次加仓<br>盈亏 <b class="mono" style="color:var(--${d.pnl>=0?"pos":"neg"})">${d.pnl>=0?"+":""}${d.pnl}U</b> · ${fmtDur(d.durH)}`));
+    c.addEventListener("pointerleave", hideTip);
+    svg.appendChild(c);
+  });
+  $("ovLabel").textContent = `· ${ds.label} · 圆点=每笔交易的开仓位置（绿=盈利）`;
+}
+
+// ---------- 交易现场（K线） ----------
+function renderDetail(){
+  const ds = DATA[curKey], svg = $("detail"); svg.innerHTML = "";
+  const d = ds.deals.find(x => x.id === curDeal) || ds.deals[0];
+  if(!d) return;
+  curDeal = d.id;
+  const W = 660, H = 330, P = {l:8, r:52, t:10, b:20};
+  const win = d.win;
+  const xs = win.map(c => c[0]);
+  let lo = Math.min(...win.map(c => c[3])), hi = Math.max(...win.map(c => c[2]));
+  lo = Math.min(lo, d.tpPx, d.avg) * 0.999; hi = Math.max(hi, d.tpPx, d.avg) * 1.001;
+  const x0 = xs[0], x1 = xs[xs.length-1];
+  const X = t => P.l + (W-P.l-P.r) * (t - x0) / (x1 - x0 || 1);
+  const Y = v => P.t + (H-P.t-P.b) * (1 - (v - lo) / (hi - lo || 1));
+  const cw = Math.max(1.2, (W-P.l-P.r) / win.length * 0.62);
+  win.forEach(c => {
+    const [t,o,h,l,cl] = c, x = X(t), up = cl >= o;
+    const col = up ? "var(--pos)" : "var(--neg)";
+    svg.appendChild(el("line", {x1:x, x2:x, y1:Y(h), y2:Y(l), stroke:col, "stroke-width":0.9, opacity:.75}));
+    svg.appendChild(el("rect", {x:x-cw/2, y:Y(Math.max(o,cl)), width:cw,
+      height:Math.max(1, Math.abs(Y(o)-Y(cl))), fill:col, opacity:.9}));
+  });
+  // 均价与止盈线
+  [["avg", d.avg, "var(--ink3)"], ["tp", d.tpPx, "var(--pos)"]].forEach(([k, v, col]) => {
+    svg.appendChild(el("line", {x1:P.l, x2:W-P.r, y1:Y(v), y2:Y(v), stroke:col, "stroke-width":1, "stroke-dasharray":"5 4", opacity:.8}));
+    const lb = el("text", {x:W-P.r+4, y:Y(v)+4, "font-size":11, fill:col, "class":"mono"});
+    lb.textContent = (k === "avg" ? "均 " : "TP ") + v; svg.appendChild(lb);
+  });
+  // 成交标记
+  d.fills.forEach(f => {
+    const [t, px, qty, kind] = f, x = X(t), y = Y(px);
+    const isClose = kind === "TP" || kind === "SL" || kind === "LIQ";
+    const col = isClose ? (kind === "TP" ? "var(--pos)" : "var(--neg)") : "var(--accent)";
+    const pth = isClose ? `M${x-6},${y-9}L${x+6},${y-9}L${x},${y-1}Z` : `M${x-6},${y+9}L${x+6},${y+9}L${x},${y+1}Z`;
+    const m = el("path", {d: pth, fill: col, stroke:"var(--bg)", "stroke-width":0.8, cursor:"pointer"});
+    m.addEventListener("pointermove", e => showTip(e,
+      `<b>${kind}</b> · ${fmtT(t, "1m")}<br>价格 <b class="mono">${px}</b> · 数量 <span class="mono">${qty}</span>`));
+    m.addEventListener("pointerleave", hideTip);
+    svg.appendChild(m);
+  });
+  const t0 = el("text", {x:P.l, y:H-5, "font-size":10.5, fill:"var(--ink3)", "class":"mono"});
+  t0.textContent = fmtT(x0, ds.tf); svg.appendChild(t0);
+  const t1 = el("text", {x:W-P.r, y:H-5, "font-size":10.5, fill:"var(--ink3)", "text-anchor":"end", "class":"mono"});
+  t1.textContent = fmtT(x1, ds.tf); svg.appendChild(t1);
+  $("dtTitle").textContent = `交易现场 · #${d.id}`;
+  const agg = d.stride > 1 ? `（K线已聚合 ${d.stride} 根/柱)` : "";
+  $("dtMeta").innerHTML = `${fmtT(d.openT, ds.tf)} 开仓 ${d.entry} → ${d.so} 次加仓 → 均价 ${d.avg} → ` +
+    `${d.reason === "tp" ? "止盈" : d.reason} ${d.exitPx ?? "-"} · ` +
+    `<b style="color:var(--${d.pnl>=0?"pos":"neg"})">${d.pnl>=0?"+":""}${d.pnl}U (${d.pnlPct>=0?"+":""}${d.pnlPct}%)</b> · ` +
+    `占用 ${d.margin}U · ${fmtDur(d.durH)} · 费用+资金费 ${d.cost}U ${agg}`;
+}
+
+// ---------- 表格 ----------
+function renderTable(){
+  const ds = DATA[curKey], tb = $("tbl").querySelector("tbody"); tb.innerHTML = "";
+  ds.deals.forEach(d => {
+    const tr = document.createElement("tr");
+    if(d.id === curDeal) tr.className = "sel";
+    const cls = d.pnl >= 0 ? "pos" : "neg";
+    tr.innerHTML = `<td class="mono">${d.id}</td><td class="mono">${fmtT(d.openT, ds.tf)}</td>` +
+      `<td class="mono">${d.entry}</td><td class="mono">${d.so}</td><td class="mono">${d.avg}</td>` +
+      `<td class="mono">${d.exitPx ?? "持仓中"}</td>` +
+      `<td class="mono ${cls}">${d.pnl >= 0 ? "+" : ""}${d.pnl}</td>` +
+      `<td class="mono ${cls}">${d.pnlPct >= 0 ? "+" : ""}${d.pnlPct}%</td>` +
+      `<td class="mono">${fmtDur(d.durH)}</td><td class="mono">${d.mfd}%</td>`;
+    tr.addEventListener("click", () => selectDeal(d.id));
+    tb.appendChild(tr);
+  });
+  $("tblMeta").textContent = `· 共 ${ds.deals.length} 笔`;
+}
+
+// ---------- 权益 ----------
+function renderEquity(){
+  const ds = DATA[curKey], svg = $("eq"); svg.innerHTML = "";
+  const W = 1120, H = 150, P = 8;
+  const pts = ds.equity, xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = xs[0], x1 = xs[xs.length-1], lo = Math.min(0, ...ys), hi = Math.max(0.5, ...ys);
+  const X = t => P + (W-2*P) * (t - x0) / (x1 - x0);
+  const Y = v => P + (H-2*P) * (1 - (v - lo) / (hi - lo || 1));
+  svg.appendChild(el("line", {x1:P, x2:W-P, y1:Y(0), y2:Y(0), stroke:"var(--line)", "stroke-dasharray":"3 3"}));
+  let path = "";
+  pts.forEach((p,i) => path += (i?"L":"M") + X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1));
+  svg.appendChild(el("path", {d:path+`L${X(x1)},${Y(Math.max(lo,0))}L${X(x0)},${Y(Math.max(lo,0))}Z`, fill:"var(--accent)", opacity:.08}));
+  svg.appendChild(el("path", {d:path, fill:"none", stroke:"var(--accent)", "stroke-width":1.6}));
+  const last = ys[ys.length-1];
+  const lb = el("text", {x:W-P-4, y:Math.max(Y(last)-8, 12), "text-anchor":"end", "font-size":12,
+    "font-weight":700, fill:`var(--${last>=0?"pos":"neg"})`, "class":"mono"});
+  lb.textContent = (last>=0?"+":"") + last.toFixed(1) + "%"; svg.appendChild(lb);
+}
+
+// ---------- 汇总卡 ----------
+function renderTiles(){
+  const s = DATA[curKey].summary, host = $("tiles"); host.innerHTML = "";
+  const items = [
+    ["交易笔数", s.deals, ""], ["胜率", s.win + "%", ""],
+    ["总盈亏", (s.pnl>=0?"+":"") + s.pnl + "U", s.pnl>=0?"pos":"neg"],
+    ["占用资金收益", (s.roi>=0?"+":"") + s.roi + "%", s.roi>=0?"pos":"neg"],
+    ["最大浮亏 MFD", s.mfd + "%", ""], ["平均持仓", s.avg_days + "天", ""],
+    ["最深加仓", s.max_so + "/8 层", ""], ["费用+资金费", (s.fees + s.funding).toFixed(1) + "U", ""],
+  ];
+  items.forEach(([k, v, cls]) => {
+    const div = document.createElement("div"); div.className = "tile";
+    div.innerHTML = `<div class="k">${k}</div><div class="v mono ${cls}">${v}</div>`;
+    host.appendChild(div);
+  });
+}
+
+function selectDeal(id){ curDeal = id; renderDetail(); renderTable(); }
+function renderAll(){
+  const ds = DATA[curKey];
+  curDeal = ds.deals.length ? ds.deals[ds.deals.length-1].id : null;
+  $("tfHint").textContent = `本金需求 ${ds.summary.capital}U/标的 · 数据 ${ds.label}`;
+  renderTiles(); renderOverview(); renderDetail(); renderTable(); renderEquity();
+}
+
+const sel = $("dsSel");
+for(const k in DATA){ const o = document.createElement("option"); o.value = k; o.textContent = DATA[k].label; sel.appendChild(o); }
+sel.addEventListener("change", () => { curKey = sel.value; renderAll(); });
+renderAll();
+</script>
