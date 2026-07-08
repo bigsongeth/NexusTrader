@@ -100,30 +100,30 @@ a{color:var(--accent)}
 
 <div class="wrap">
 <header>
-  <div class="eyebrow">NexusTrader · DCA 研究 · 2026-07-08 凌晨</div>
-  <h1>三星电子 / SK海力士 永续合约 DCA 作战报告</h1>
-  <p class="sub">你睡觉的这几个小时里：合并了上游 381 个提交，抓齐了 26 年韩股 + 5 周币安合约数据，跑完 <b class="mono">9,720</b> 组参数回测，选出冠军策略，并已在本机用实时行情开跑模拟盘。</p>
+  <div class="eyebrow">NexusTrader · DCA 研究 · 2026-07-08（v2 · 美光加测）</div>
+  <h1>SK海力士 / 美光 永续合约 DCA 作战报告</h1>
+  <p class="sub">凌晨完成三星/海力士全流程（合并上游 381 提交、26 年韩股数据、9,720 组回测、模拟盘上线）；下午按新指令加测美光（MU，42 年美股史 + 3 个月 perp），累计 <b class="mono">16,200</b> 组回测。冠军策略不变且地位加固，组合换仓为 <b>海力士 + 美光</b>，三星已优雅退役。</p>
 
   <div class="live">
     <div class="live-head">
       <span class="dot" aria-hidden="true"></span>
-      <span class="live-title">模拟盘正在运行 · 冠军策略 A-RSI稳健型 · 双标的</span>
-      <span class="ts mono">快照 2026-07-08 12:58 · 实时见 paper_status.json</span>
+      <span class="live-title">模拟盘正在运行 · 冠军策略 A-RSI稳健型 · 海力士 + 美光</span>
+      <span class="ts mono">快照 2026-07-08 18:27 · 实时见 paper_status.json</span>
     </div>
     <div class="live-grid">
       <div class="lcard">
-        <div class="sym">SKHYNIXUSDT-PERP <span class="state-pill">等待开仓信号</span></div>
-        <div class="lrow"><span>中间价</span><b class="mono">1,434.9</b></div>
-        <div class="lrow"><span>5m RSI(14)</span><b class="mono">23.7 · 已超卖，待回升后下穿触发</b></div>
+        <div class="sym">SKHYNIXUSDT-PERP <span class="state-pill">持仓中 · 已加仓 2/8</span></div>
+        <div class="lrow"><span>均价 / 现价</span><b class="mono">1381.2 / 1359.2（浮亏 -1.5U）</b></div>
+        <div class="lrow"><span>止盈 / 下一档加仓</span><b class="mono">1415.8 / 1338.6</b></div>
       </div>
       <div class="lcard">
-        <div class="sym">SAMSUNGUSDT-PERP <span class="state-pill">等待开仓信号</span></div>
-        <div class="lrow"><span>中间价</span><b class="mono">185.3</b></div>
-        <div class="lrow"><span>5m RSI(14)</span><b class="mono">21.1 · 已超卖，待回升后下穿触发</b></div>
+        <div class="sym">MUUSDT-PERP <span class="state-pill">等待开仓信号</span></div>
+        <div class="lrow"><span>中间价</span><b class="mono">901.7（本周已跌 ~19%）</b></div>
+        <div class="lrow"><span>5m RSI(14)</span><b class="mono">59.4 · 等待下穿 30</b></div>
       </div>
       <div class="lcard">
-        <div class="sym">虚拟账户</div>
-        <div class="lrow"><span>本金</span><b class="mono">10,000 USDT（Mock 撮合 · taker 0.05%）</b></div>
+        <div class="sym">虚拟账户 10,000 USDT</div>
+        <div class="lrow"><span>已实现</span><b class="mono">-0.20U（三星退役平仓）</b></div>
         <div class="lrow"><span>单标的最大占用</span><b class="mono">503.4 USDT 保证金 · 3x</b></div>
       </div>
     </div>
@@ -140,50 +140,50 @@ a{color:var(--accent)}
 </header>
 
 <section>
-  <h2><span class="n">01</span>为什么是它 —— 三名决赛选手的分晓</h2>
-  <p class="sec-sub">9,720 组回测先过硬性关（不爆仓、胜率≥55%、最大浮亏≤45%、有足够成交数），再按「年化 × 浮亏折扣」排名。A 是<b>唯一在全部 6 个数据集通过过滤</b>、且在资金费加倍压力测试中 4/4 全盈利的家族。</p>
+  <h2><span class="n">01</span>为什么是它 —— 三名决赛选手的分晓（含美光加测）</h2>
+  <p class="sec-sub">16,200 组回测先过硬性关（不爆仓、胜率≥55%、最大浮亏≤45%、有足够成交数），再按「年化 × 浮亏折扣」排名。A 是<b>唯一在全部 10 个数据集通过过滤</b>的顶级家族（总排名 #4/106，且比排它前面的家族浮亏低一截），资金费加倍压测 6/6 全盈利。美光加测反而淘汰了对手：<b>B 在美光 1h 上直接爆仓</b>。</p>
   <div class="tiles">
-    <div class="tile"><div class="k">币安 1m 复核 · 5 周 ROI</div><div class="v pos">+24.1%</div><div class="d">海力士（三星 +18.0%）</div></div>
-    <div class="tile"><div class="k">全数据集最差浮亏 MFD</div><div class="v">-29.8%</div><div class="d">B 候选 -64% 出局</div></div>
-    <div class="tile"><div class="k">330 笔 deal 胜率</div><div class="v">99%+</div><div class="d">8 数据集 0 爆仓 0 止损</div></div>
-    <div class="tile"><div class="k">perp 平均持仓</div><div class="v">0.8–1.4 天</div><div class="d">快周转 = 资金费防御</div></div>
+    <div class="tile"><div class="k">币安 perp 1m 复核 ROI</div><div class="v pos">+34.7%</div><div class="d">美光 3 个月（海力士 5 周 +24.1%）</div></div>
+    <div class="tile"><div class="k">11 数据集最差浮亏 MFD</div><div class="v">-30.8%</div><div class="d">B 爆仓、C -72% 出局</div></div>
+    <div class="tile"><div class="k">440+ 笔 deal 胜率</div><div class="v">99%+</div><div class="d">0 爆仓 0 止损（A）</div></div>
+    <div class="tile"><div class="k">perp 平均持仓</div><div class="v">0.75–1.4 天</div><div class="d">快周转 = 资金费防御</div></div>
   </div>
 
   <div class="tbl-wrap"><table aria-label="决赛圈对比">
-    <thead><tr><th>候选（1m 复核）</th><th>ROI 5周</th><th>最差MFD</th><th>成交</th><th>胜率</th><th>资金费×2 压测</th><th>判定</th></tr></thead>
+    <thead><tr><th>候选（perp 1m：海力士 / 美光）</th><th>ROI</th><th>最差MFD（全数据集）</th><th>成交</th><th>胜率</th><th>资金费×2 压测</th><th>判定</th></tr></thead>
     <tbody>
-      <tr class="hl"><td>A · RSI稳健型 <span class="tag win">冠军</span></td><td class="pos">+24.1% / +18.0%</td><td>-29.8%</td><td class="mono">34 / 22</td><td class="mono">100%</td><td class="pos">4/4 盈利</td><td>✅ 上模拟盘</td></tr>
-      <tr><td>B · TD9进攻型</td><td class="pos">+45.6% / +29.6%</td><td class="neg">-56.5%</td><td class="mono">41 / 33</td><td class="mono">100%</td><td class="neg">2/4 亏损</td><td>收益/风险失衡</td></tr>
-      <tr><td>C · RSI保守型</td><td class="pos">+28.7% / +26.3%</td><td class="neg">-45.6%</td><td class="mono">72 / 71</td><td class="mono">100%</td><td>3/4 盈利</td><td>三星1h 卡单 324 天</td></tr>
+      <tr class="hl"><td>A · RSI稳健型 <span class="tag win">冠军</span></td><td class="pos">+24.1% / +34.7%</td><td>-30.8%</td><td class="mono">34 / 90</td><td class="mono">100%</td><td class="pos">6/6 盈利</td><td>✅ 模拟盘运行中</td></tr>
+      <tr><td>B · TD9进攻型</td><td class="pos">+45.6% / +79.1%</td><td class="neg">美光1h 爆仓 -107%</td><td class="mono">41 / 103</td><td class="mono">100%</td><td class="neg">3/6 亏损</td><td>❌ 爆仓出局</td></tr>
+      <tr><td>C · RSI保守型</td><td class="pos">+28.7% / +43.1%</td><td class="neg">-72.2%（美光42年日线）</td><td class="mono">72 / 165</td><td class="mono">100%</td><td>4/6 盈利</td><td>深熊市脆弱</td></tr>
     </tbody>
   </table></div>
 </section>
 
 <section>
-  <h2><span class="n">02</span>冠军的证据 —— 8 个市场环境下的权益曲线</h2>
-  <p class="sec-sub">同一套规则，只按各时间框架波动率缩放价差/止盈档位。26 年日线含互联网泡沫、2008、2018、2022 三轮熊市（收益率低是因为深度过滤下资金占用率仅 3~9%，闲置资金实盘可另作他用）；5 周 perp 数据为下跌震荡市 —— 顺风与逆风都验过。<span class="mono">悬停查看逐点收益</span>。</p>
+  <h2><span class="n">02</span>冠军的证据 —— 组合双标的的权益曲线</h2>
+  <p class="sec-sub">同一套规则，只按各时间框架波动率缩放价差/止盈档位。海力士 23.5 年、美光 42 年日线含互联网泡沫、2000-02 DRAM 崩盘（美光 -90%）、2008、2018、2022 数轮熊市（日线收益低是因为深度过滤下资金占用率仅 3~9%，闲置资金实盘可另作他用）；perp 数据为下跌震荡市 —— 顺风与逆风都验过。<span class="mono">悬停查看逐点收益</span>。</p>
   <div class="grid2" id="charts-a"></div>
 </section>
 
 <section>
-  <h2><span class="n">03</span>同场对比 —— 三候选在币安 1m 真实资金费下</h2>
-  <p class="sec-sub">B 的高收益来自 -56% 的深浮亏承受，C 靠高频小止盈但在极端行情下也会深套。A 的曲线不是最陡的，但回撤形态最可睡个安稳觉。</p>
+  <h2><span class="n">03</span>同场对比 —— 三候选在币安 perp 1m 真实资金费下</h2>
+  <p class="sec-sub">B 的高收益来自深浮亏承受（且在美光 1h 数据上直接爆仓），C 靠高频小止盈但在 42 年深熊里浮亏 -72%。A 的曲线不是最陡的，但回撤形态最可睡个安稳觉。</p>
   <div class="grid2" id="charts-bc"></div>
 </section>
 
 <section>
-  <h2><span class="n">04</span>跨数据集稳健性排名（网格 Top 家族）</h2>
+  <h2><span class="n">04</span>跨数据集稳健性排名（10 数据集 · 网格 Top 家族）</h2>
   <div class="tbl-wrap"><table aria-label="家族排名">
     <thead><tr><th>参数家族</th><th>通过数据集</th><th>平均分位</th><th>最差MFD</th><th>平均胜率</th></tr></thead>
     <tbody>
-      <tr><td class="mono">td9 · dev大 · ×1.0 · vol1.5 · 8层 · tp大 · 无SL</td><td class="mono">5/6</td><td class="mono">0.825</td><td class="neg">-43.6%</td><td class="mono">99.4%</td></tr>
-      <tr><td class="mono">td9 · dev中 · ×1.0 · vol1.0 · 4层 · tp大 · SL12%</td><td class="mono">5/6</td><td class="mono">0.775</td><td class="neg">-44.8%</td><td class="mono">92.0%</td></tr>
-      <tr><td class="mono">rsi_dip · dev大 · ×1.4 · vol1.0 · 6层 · tp小 · 无SL</td><td class="mono">5/6</td><td class="mono">0.706</td><td>-41.5%</td><td class="mono">98.1%</td></tr>
-      <tr class="hl"><td class="mono">rsi_dip · dev中 · ×1.4 · vol1.5 · 8层 · tp大 · 无SL ＝ A</td><td class="mono"><b>6/6 唯一</b></td><td class="mono">0.595</td><td><b>-27.9%</b></td><td class="mono">99.1%</td></tr>
-      <tr><td class="mono">rsi_dip · dev大 · ×1.0 · vol1.5 · 8层 · tp中 · 无SL ＝ C</td><td class="mono">5/6</td><td class="mono">0.594</td><td>-19.8%</td><td class="mono">100%</td></tr>
+      <tr><td class="mono">rsi_dip · dev大 · ×1.4 · vol1.5 · 6层 · tp大 · 无SL</td><td class="mono">8/10</td><td class="mono">0.674</td><td class="neg">-43.1%</td><td class="mono">99.3%</td></tr>
+      <tr><td class="mono">td9 · dev大 · ×1.0 · vol2.0 · 8层 · tp大 · 无SL</td><td class="mono">8/10</td><td class="mono">0.633</td><td class="neg">-40.3%</td><td class="mono">100%</td></tr>
+      <tr><td class="mono">td9 · dev小 · ×1.0 · vol1.0 · 8层 · tp大 · SL12%</td><td class="mono">8/10</td><td class="mono">0.602</td><td class="neg">-42.9%</td><td class="mono">93.3%</td></tr>
+      <tr class="hl"><td class="mono">rsi_dip · dev中 · ×1.4 · vol1.5 · 8层 · tp大 · 无SL ＝ A</td><td class="mono"><b>10/10</b></td><td class="mono">0.601（总排名 #4/106）</td><td><b>-30.8%</b></td><td class="mono">99.5%</td></tr>
+      <tr><td class="mono">rsi_dip · dev大 · ×1.0 · vol2.0 · 8层 · tp大 · 无SL</td><td class="mono">8/10</td><td class="mono">0.575</td><td>-37.6%</td><td class="mono">100%</td></tr>
     </tbody>
   </table></div>
-  <p class="sec-sub" style="margin-top:10px">有趣的反例：<b>instant 开仓 + 止损</b>在近三年大牛市的 1h/5m 上排名最高，但放到 26 年日线上被熊市止损反复收割 —— 这正是要用长历史防过拟合的原因。</p>
+  <p class="sec-sub" style="margin-top:10px">排在 A 前面的三个家族都只通过了 8/10 且最差浮亏都在 -40% 以下；按「先活下来、再谈收益」的准绳，A 仍是冠军。有趣的反例：<b>instant 开仓 + 止损</b>在近三年大牛市的 1h/5m 上排名很高，但放到 26/42 年日线上被熊市止损反复收割 —— 这正是要用长历史防过拟合的原因。</p>
 </section>
 
 <section>
@@ -193,14 +193,15 @@ a{color:var(--accent)}
     <li><b>资金费是真实成本</b>：上线首月海力士多头累计支付 5.79%。回测已逐 8h 计入且 ×2 压测通过，但若长期维持 0.27%/8h 极端水平，快周转是唯一防御。</li>
     <li><b>近期行情偏多</b>：两股 2023–2026 是 AI 存储超级周期（海力士 3 年 ~18 倍），分钟级结果有牛市顺风；26 年日线是主要的反过拟合证据。</li>
     <li><b>执行差异</b>：Mock 按中间价成交、无排队滑点；实盘止盈挂单成交率会略低于回测假设。</li>
-    <li><b>三星 vs 海力士</b>：用户说的「三星海力士」在币安是两个独立合约，本研究两个都覆盖，模拟盘同时跑，跑一段时间后可只留表现好的。</li>
+    <li><b>换仓记录</b>：按指令三星已于 07-08 18:26 退役（在途仓位市价平掉，实亏 0.20U）；美光上架。美光是美股，KRX 涨跌停缓冲的说法对它不适用，且美股盘后/周末 perp 继续交易，价格锚（指数价）刷新频率与盘中不同。</li>
+    <li><b>美光本周真实跌了 ~19%</b>（1154→938）：这正是 DCA 梯子的目标行情，但也提醒：若跌势延续超过梯子深度（-34%），deal 会深套等待。</li>
   </ul>
 </section>
 
 <footer class="foot">
   <p>查看实时状态：<code>strategy/dca_research/paper_status.json</code>（每分钟心跳） · 成交记录 <code>paper_trades.csv</code> · 日志 <code>paper_run.log</code><br>
   停止模拟盘：<code>pkill -f run_paper.sh && pkill -f paper_dca.py</code> · 完整报告 <code>strategy/dca_research/REPORT.md</code><br>
-  数据：Yahoo Finance（005930/000660.KS 复权修复）+ data.binance.vision + fapi 实时资金费 · 引擎 10 项单元测试全过 · 另修复上游 MockConnector 崩溃 bug 一枚</p>
+  数据：Yahoo Finance（000660.KS / MU，复权修复+实时行情四方交叉验证）+ data.binance.vision + fapi 实时资金费 · 引擎 10 项单元测试全过 · 上游 _sync_pnl 崩溃已修复并提 PR #43</p>
 </footer>
 </div>
 
@@ -210,17 +211,22 @@ a{color:var(--accent)}
 const CURVES = __CURVES__;
 const META = {
   "A|hynix_1d":   ["SK海力士 · 日线", "2002-12 → 2026-07 · 23.5 年"],
-  "A|samsung_1d": ["三星电子 · 日线", "2000-01 → 2026-07 · 26.5 年"],
+  "A|mu_1d":      ["美光 MU · 日线", "1984 → 2026 · 42 年（含 2000-02 DRAM 崩盘）"],
   "A|hynix_1h":   ["SK海力士 · 1小时", "2023-07 → 2026-07 · 3 年"],
-  "A|samsung_1h": ["三星电子 · 1小时", "2023-07 → 2026-07 · 3 年"],
+  "A|mu_1h":      ["美光 MU · 1小时", "2023-08 → 2026-07 · 3 年"],
   "A|hynix_5m":   ["SKHYNIX perp · 5分钟", "币安上线以来 5 周 · 真实资金费"],
-  "A|samsung_5m": ["SAMSUNG perp · 5分钟", "币安上线以来 5 周 · 真实资金费"],
+  "A|mu_5m":      ["MU perp · 5分钟", "币安上线以来 3 个月 · 真实资金费"],
   "A|hynix_1m":   ["SKHYNIX perp · 1分钟精细复核", "5 周 · 真实资金费"],
-  "A|samsung_1m": ["SAMSUNG perp · 1分钟精细复核", "5 周 · 真实资金费"],
+  "A|mu_1m":      ["MU perp · 1分钟精细复核", "3 个月 · 真实资金费"],
+  "A|samsung_1d": ["三星电子 · 日线（已退役标的）", "2000-01 → 2026-07 · 26.5 年"],
+  "A|samsung_1h": ["三星电子 · 1小时（已退役）", "2023-07 → 2026-07 · 3 年"],
+  "A|samsung_5m": ["SAMSUNG perp · 5分钟（已退役）", "5 周 · 真实资金费"],
+  "A|samsung_1m": ["SAMSUNG perp · 1分钟（已退役）", "5 周 · 真实资金费"],
+  "A|mu_stock5m": ["美光 MU 美股 · 5分钟", "近 60 个交易日"],
   "B|hynix_1m":   ["B·TD9进攻型 · SKHYNIX 1m", "浮亏 -47%，收益的代价"],
-  "B|samsung_1m": ["B·TD9进攻型 · SAMSUNG 1m", "浮亏 -56%，出局主因"],
+  "B|mu_1m":      ["B·TD9进攻型 · MU 1m", "+79% 但浮亏 -34%（美光 1h 上爆仓）"],
   "C|hynix_1m":   ["C·RSI保守型 · SKHYNIX 1m", "高频小止盈，但 MFD -46%"],
-  "C|samsung_1m": ["C·RSI保守型 · SAMSUNG 1m", "对照组"],
+  "C|mu_1m":      ["C·RSI保守型 · MU 1m", "+43%，但 42 年日线浮亏 -72%"],
 };
 const tip = document.getElementById("tip");
 function fmt(v){ return (v>=0?"+":"") + v.toFixed(2) + "%"; }
@@ -270,9 +276,9 @@ function renderChart(host, key){
   host.appendChild(card);
 }
 const hostA = document.getElementById("charts-a");
-["A|hynix_1d","A|samsung_1d","A|hynix_1h","A|samsung_1h","A|hynix_5m","A|samsung_5m","A|hynix_1m","A|samsung_1m"]
+["A|hynix_1d","A|mu_1d","A|hynix_1h","A|mu_1h","A|hynix_5m","A|mu_5m","A|hynix_1m","A|mu_1m"]
   .forEach(k => renderChart(hostA, k));
 const hostBC = document.getElementById("charts-bc");
-["A|hynix_1m","B|hynix_1m","C|hynix_1m","A|samsung_1m","B|samsung_1m","C|samsung_1m"]
+["A|hynix_1m","B|hynix_1m","C|hynix_1m","A|mu_1m","B|mu_1m","C|mu_1m"]
   .forEach(k => renderChart(hostBC, k));
 </script>

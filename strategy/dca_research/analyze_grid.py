@@ -8,7 +8,8 @@ df = pd.read_parquet(os.path.join(HERE, "grid_results.parquet"))
 pd.set_option("display.width", 220, "display.max_columns", 40)
 
 MIN_DEALS = {"hynix_1d": 25, "samsung_1d": 25, "hynix_1h": 10, "samsung_1h": 10,
-             "hynix_5m": 3, "samsung_5m": 3}
+             "hynix_5m": 3, "samsung_5m": 3,
+             "mu_1d": 25, "mu_1h": 10, "mu_stock5m": 3, "mu_5m": 6}
 
 df["min_deals"] = df["dataset"].map(MIN_DEALS)
 df["family"] = (df.start + "|d" + df.dev_tier.astype(str) + "|s" + df.step.astype(str)
@@ -39,11 +40,23 @@ fam = (ok.groupby("family")
        .agg(n_ds=("dataset", "nunique"), mean_rank=("pct_rank", "mean"),
             mean_annual=("annual_pct", "mean"), worst_mfd=("mfd_pct", "min"),
             mean_win=("win_rate", "mean"), mean_days=("avg_days", "mean"))
-       .query("n_ds >= 5")           # 至少在 5/6 个数据集上通过过滤
+       .query("n_ds >= 8")           # 至少在 8/10 个数据集上通过过滤
        .sort_values("mean_rank", ascending=False))
 
-print("\n=== 跨数据集稳健家族 Top 15 (至少通过 5/6 个数据集过滤) ===")
+print("\n=== 跨数据集稳健家族 Top 15 (至少通过 8/10 个数据集过滤) ===")
 print(fam.head(15).round(3).to_string())
+
+champ = "rsi_dip|d1|s1.4|v1.5|n8|t2|slNone"
+print("\n=== 冠军 A 家族在各数据集的表现 ===")
+acols = ["dataset","deals","win_rate","roi_pct","annual_pct","mfd_pct","avg_days","exposure_pct"]
+print(ok[ok.family == champ][acols].round(2).to_string(index=False))
+if champ in fam.index:
+    r = fam.index.get_loc(champ)
+    print(f"\n冠军 A 总排名: #{r+1}/{len(fam)}  n_ds={fam.loc[champ,'n_ds']}  mean_rank={fam.loc[champ,'mean_rank']:.3f}")
+else:
+    print("\n⚠️ 冠军 A 未达到 8/10 过滤线，需检查在哪些数据集失守")
+    sub = df[df.family == champ][acols + ["liq"]]
+    print(sub.round(2).to_string(index=False))
 
 fam.to_csv(os.path.join(HERE, "family_ranks.csv"))
 ok.to_parquet(os.path.join(HERE, "grid_passed.parquet"))

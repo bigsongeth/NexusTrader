@@ -17,7 +17,7 @@ def downsample(idx, eq, cap, n=360):
 
 out = {}
 targets = [("A-RSI稳健型", k) for k in ALL] + \
-          [(nm, k) for nm in ("B-TD9进攻型", "C-RSI保守型") for k in ("hynix_1m", "samsung_1m")]
+          [(nm, k) for nm in ("B-TD9进攻型", "C-RSI保守型") for k in ("hynix_1m", "mu_1m")]
 for name, ds in targets:
     s, res, df = run_on(ds, ALL[ds], name)
     out[f"{name.split('-')[0]}|{ds}"] = dict(

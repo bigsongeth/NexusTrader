@@ -31,8 +31,9 @@ STATE_F = os.path.join(HERE, "paper_state.json")
 TRADES_F = os.path.join(HERE, "paper_trades.csv")
 STATUS_F = os.path.join(HERE, "paper_status.json")
 
-SYMBOLS = ["SKHYNIXUSDT-PERP.BINANCE", "SAMSUNGUSDT-PERP.BINANCE"]
-RAW = {"SKHYNIXUSDT-PERP.BINANCE": "SKHYNIXUSDT", "SAMSUNGUSDT-PERP.BINANCE": "SAMSUNGUSDT"}
+SYMBOLS = ["SKHYNIXUSDT-PERP.BINANCE", "MUUSDT-PERP.BINANCE"]
+RAW = {"SKHYNIXUSDT-PERP.BINANCE": "SKHYNIXUSDT", "MUUSDT-PERP.BINANCE": "MUUSDT",
+       "SAMSUNGUSDT-PERP.BINANCE": "SAMSUNGUSDT"}
 
 # ---- 冠军参数（perp 5m 档）----
 P = dict(
@@ -80,13 +81,17 @@ class DcaPaper(Strategy):
 
     # ---------- 持久化 ----------
     def _load(self):
+        self.retire = {}  # 被移出组合但仍有在途仓位的标的 -> 首个行情 tick 市价平掉
         if os.path.exists(STATE_F):
             try:
                 saved = json.load(open(STATE_F))
                 for s in SYMBOLS:
                     if s in saved:
                         self.st[s].update(saved[s])
-                print(f"[paper] state restored from {STATE_F}")
+                for s, d in saved.items():
+                    if s not in SYMBOLS and d.get("state") == "in_deal" and d.get("qty", 0) > 0:
+                        self.retire[s] = d
+                print(f"[paper] state restored from {STATE_F}, retiring: {list(self.retire)}")
             except Exception as e:
                 print(f"[paper] state restore failed: {e}")
 
@@ -110,7 +115,7 @@ class DcaPaper(Strategy):
     # ---------- 生命周期 ----------
     def on_start(self):
         self._warmup()
-        self.subscribe_bookl1(symbols=SYMBOLS)
+        self.subscribe_bookl1(symbols=SYMBOLS + list(self.retire))
         self.subscribe_kline(symbols=SYMBOLS, interval=KlineInterval.MINUTE_5)
         self.schedule(func=self._heartbeat, trigger="interval", seconds=60)
         self.log.info(f"[DCA] paper trader started params={P}")
@@ -152,6 +157,17 @@ class DcaPaper(Strategy):
 
     def on_bookl1(self, bookl1: BookL1):
         s = bookl1.symbol
+        if s in self.retire:  # 退役标的：市价全平后不再交易
+            d = self.retire.pop(s)
+            q = Decimal(str(d["qty"])).quantize(QTY_STEP)
+            self.create_order(symbol=s, side=OrderSide.SELL, type=OrderType.MARKET, amount=q,
+                              reduce_only=True, account_type=BinanceAccountType.LINEAR_MOCK)
+            pnl = d["qty"] * (bookl1.mid - d["avg"])
+            with open(TRADES_F, "a") as f:
+                f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')},{s},{d['deal_id']},RETIRE,"
+                        f"{bookl1.mid:.2f},{q},{d['avg']:.2f},{d['so_next']},pnl≈{pnl:.2f}U 移出组合平仓\n")
+            self.log.info(f"[DCA] {s} RETIRE close qty={q} px={bookl1.mid:.2f} pnl≈{pnl:.2f}U")
+            return
         d = self.st.get(s)
         if not d or d["state"] != "in_deal":
             return

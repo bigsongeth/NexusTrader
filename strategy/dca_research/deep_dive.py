@@ -25,10 +25,12 @@ FINALISTS = {
 EXTRA = {  # perp 1m 精细复核
     "hynix_1m":   dict(df="perp_SKHYNIXUSDT_1m.parquet", tf="1m", cooldown=120, funding="funding_SKHYNIXUSDT.parquet", min_deals=0),
     "samsung_1m": dict(df="perp_SAMSUNGUSDT_1m.parquet", tf="1m", cooldown=120, funding="funding_SAMSUNGUSDT.parquet", min_deals=0),
+    "mu_1m":      dict(df="perp_MUUSDT_1m.parquet", tf="1m", cooldown=120, funding="funding_MUUSDT.parquet", min_deals=0),
 }
 
 def tf_of(ds):
-    return ds.rsplit("_", 1)[1]
+    tf = ds.rsplit("_", 1)[1]
+    return "5m" if tf == "stock5m" else tf
 
 def make_cfg(name, spec_tf, cooldown):
     start, di, step, vol, mso, ti, sl = FINALISTS[name]
@@ -65,7 +67,7 @@ for name in FINALISTS:
         if name == "A-RSI稳健型" or ds_key in ("hynix_1m", "samsung_1m"):
             curves[(name, ds_key)] = (df.index, res.equity, res.capital)
     # 资金费敏感性：股票数据集 ×2 资金费
-    for ds_key in ["hynix_1d", "samsung_1d", "hynix_1h", "samsung_1h"]:
+    for ds_key in ["hynix_1d", "samsung_1d", "hynix_1h", "samsung_1h", "mu_1d", "mu_1h"]:
         s, _, _ = run_on(ds_key, ALL[ds_key], name, fund_mult=2.0)
         s["dataset"] = ds_key + "_fund2x"
         rows.append(s)
